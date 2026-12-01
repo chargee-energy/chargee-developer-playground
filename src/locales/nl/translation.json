@@ -345,7 +345,7 @@
       "searchPlaceholder": "Adres, serienummer, merk, model…",
       "sortBy": "Sorteren op",
       "clear": "Filters wissen",
-      "noMatches": "Geen omvormers voldoen aan de huidige filters.",
+      "noMatches": "Geen rijen voldoen aan de huidige filters.",
       "dir": {
         "asc": "Oplopend",
         "desc": "Aflopend"

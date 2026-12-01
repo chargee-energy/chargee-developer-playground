@@ -19,6 +19,7 @@ export interface HvacReportRow {
   isActive: boolean | null
   status: FreshnessStatus
   lastSeen: string | null
+  createdAt: string | null
 }
 
 function buildRows(address: GroupAddressDto, hvacs: HvacDto[]): HvacReportRow[] {
@@ -37,6 +38,7 @@ function buildRows(address: GroupAddressDto, hvacs: HvacDto[]): HvacReportRow[] 
       isActive: asBoolean(ts.isActive),
       status: deriveFreshness(lastSeen, HVAC_STALE_MS),
       lastSeen,
+      createdAt: h.createdAt ?? null,
     }
   })
 }

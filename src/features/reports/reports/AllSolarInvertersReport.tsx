@@ -6,9 +6,47 @@ import { cn } from '@/utils/cn'
 import { ReportRunner } from '../ReportRunner'
 import { pct, type ReportMetric } from '../reportMetrics'
 import { useAllSolarInvertersReport, type SolarInverterReportRow } from '../useAllSolarInvertersReport'
-import { useSolarInverterFilters } from '../useSolarInverterFilters'
-import { SolarInverterFilterBar } from '../SolarInverterFilterBar'
+import { ReportFilterBar } from '../ReportFilterBar'
+import { useReportFilters, type ReportFilterConfig } from '../reportFilters'
 import type { ProductionStatus, SparkyStatus } from '../reportSolarStatus'
+
+const SOLAR_FILTERS: ReportFilterConfig<SolarInverterReportRow, keyof SolarInverterReportRow & string> = {
+  search: (r) => [r.addressUuid, r.sparkySerial, r.flintSerial, r.brand, r.model, r.identifier],
+  groups: [
+    {
+      id: 'connection',
+      labelKey: 'connection',
+      value: (r) => r.connectionType,
+      values: ['local', 'cloud'],
+      labelPrefix: 'reports.connection',
+    },
+    {
+      id: 'status',
+      labelKey: 'status',
+      value: (r) => r.productionStatus,
+      values: ['connected', 'stale', 'disconnected'],
+      labelPrefix: 'reports.status',
+    },
+    {
+      id: 'sparky',
+      labelKey: 'sparkyStatus',
+      value: (r) => r.sparkyStatus,
+      values: ['active', 'inactive', 'none'],
+      labelPrefix: 'reports.sparkyStatus',
+    },
+  ],
+  sortOptions: [
+    { key: 'lastProductionTime', labelKey: 'lastProduction', type: 'time' },
+    { key: 'createdAt', labelKey: 'createdAt', type: 'time' },
+    { key: 'connectionType', labelKey: 'connection' },
+    { key: 'productionStatus', labelKey: 'status' },
+    { key: 'sparkyStatus', labelKey: 'sparkyStatus' },
+    { key: 'brand', labelKey: 'brand' },
+    { key: 'model', labelKey: 'model' },
+    { key: 'addressUuid', labelKey: 'address' },
+  ],
+  defaultSort: { key: 'lastProductionTime', dir: 'desc' },
+}
 
 const STATUS_CLS: Record<ProductionStatus, string> = {
   connected: 'bg-light-green text-green',
@@ -26,7 +64,7 @@ export function AllSolarInvertersReport() {
   const { t } = useTranslation()
   const { groupUuid } = useContextStore()
   const { status, progress, rows, totals, generatedAt, error, run, cancel } = useAllSolarInvertersReport(groupUuid)
-  const filters = useSolarInverterFilters(rows)
+  const filters = useReportFilters(rows, SOLAR_FILTERS)
   const { view } = filters
 
   const cols: Column<SolarInverterReportRow>[] = [
@@ -155,7 +193,7 @@ export function AllSolarInvertersReport() {
       csvFilename={`all-solar-inverters-${new Date().toISOString().slice(0, 10)}.csv`}
       emptyMessage={rows.length ? t('reports.filters.noMatches') : t('reports.empty')}
       canRun={!!groupUuid}
-      tableToolbar={rows.length > 0 ? <SolarInverterFilterBar filters={filters} /> : undefined}
+      tableToolbar={rows.length > 0 ? <ReportFilterBar filters={filters} /> : undefined}
     />
   )
 }

@@ -7,6 +7,38 @@ import { ReportRunner } from '../ReportRunner'
 import { pct, type ReportMetric } from '../reportMetrics'
 import { useAllVehiclesReport, type VehicleReportRow } from '../useAllVehiclesReport'
 import type { FreshnessStatus } from '../reportFreshness'
+import { ReportFilterBar } from '../ReportFilterBar'
+import { useReportFilters, type ReportFilterConfig } from '../reportFilters'
+
+const VEHICLE_FILTERS: ReportFilterConfig<VehicleReportRow, keyof VehicleReportRow & string> = {
+  search: (r) => [r.addressUuid, r.sparkySerial, r.flintSerial, r.brand, r.model, r.identifier, r.vin],
+  groups: [
+    {
+      id: 'status',
+      labelKey: 'status',
+      value: (r) => r.status,
+      values: ['connected', 'stale', 'disconnected'],
+      labelPrefix: 'reports.status',
+    },
+    {
+      id: 'charge',
+      labelKey: 'charge',
+      value: (r) => (r.isCharging ? 'charging' : r.isPluggedIn ? 'pluggedIn' : 'idle'),
+      values: ['charging', 'pluggedIn', 'idle'],
+      labelPrefix: 'reports.chargeState',
+    },
+  ],
+  sortOptions: [
+    { key: 'lastSeen', labelKey: 'lastSeen', type: 'time' },
+    { key: 'createdAt', labelKey: 'createdAt', type: 'time' },
+    { key: 'status', labelKey: 'status' },
+    { key: 'batteryLevel', labelKey: 'battery', type: 'number' },
+    { key: 'brand', labelKey: 'brand' },
+    { key: 'model', labelKey: 'model' },
+    { key: 'addressUuid', labelKey: 'address' },
+  ],
+  defaultSort: { key: 'lastSeen', dir: 'desc' },
+}
 
 const STATUS_CLS: Record<FreshnessStatus, string> = {
   connected: 'bg-light-green text-green',
@@ -24,6 +56,8 @@ export function AllVehiclesReport() {
   const { t } = useTranslation()
   const { groupUuid } = useContextStore()
   const { status, progress, rows, totals, generatedAt, error, run, cancel } = useAllVehiclesReport(groupUuid)
+  const filters = useReportFilters(rows, VEHICLE_FILTERS)
+  const { view } = filters
 
   const cols: Column<VehicleReportRow>[] = [
     { key: 'addressUuid', header: t('reports.col.address') },
@@ -47,14 +81,19 @@ export function AllVehiclesReport() {
       header: t('reports.col.lastSeen'),
       render: (r) => (r.lastSeen ? new Date(r.lastSeen).toLocaleString() : '—'),
     },
+    {
+      key: 'createdAt',
+      header: t('reports.col.createdAt'),
+      render: (r) => (r.createdAt ? new Date(r.createdAt).toLocaleString() : '—'),
+    },
   ]
 
   const metrics: ReportMetric[] = useMemo(() => {
-    const total = rows.length
-    const connected = rows.filter((r) => r.status === 'connected').length
-    const stale = rows.filter((r) => r.status === 'stale').length
-    const disconnected = rows.filter((r) => r.status === 'disconnected').length
-    const pluggedIn = rows.filter((r) => r.isPluggedIn === true).length
+    const total = view.length
+    const connected = view.filter((r) => r.status === 'connected').length
+    const stale = view.filter((r) => r.status === 'stale').length
+    const disconnected = view.filter((r) => r.status === 'disconnected').length
+    const pluggedIn = view.filter((r) => r.isPluggedIn === true).length
     return [
       { label: t('reports.metrics.totalVehicles'), value: total },
       {
@@ -83,7 +122,7 @@ export function AllVehiclesReport() {
         sub: t('reports.metrics.ofTotalVehicles', { n: pluggedIn }),
       },
     ]
-  }, [rows, totals, t])
+  }, [view, totals, t])
 
   return (
     <ReportRunner
@@ -91,7 +130,7 @@ export function AllVehiclesReport() {
       description={t('reports.templates.allVehicles.description')}
       status={status}
       progress={progress}
-      rows={rows}
+      rows={view}
       generatedAt={generatedAt}
       error={error}
       onRun={run}
@@ -100,7 +139,8 @@ export function AllVehiclesReport() {
       rowKey={(r, i) => `${r.addressUuid}-${r.identifier}-${i}`}
       metrics={metrics}
       csvFilename={`all-vehicles-${new Date().toISOString().slice(0, 10)}.csv`}
-      emptyMessage={t('reports.emptyVehicles')}
+      emptyMessage={rows.length ? t('reports.filters.noMatches') : t('reports.emptyVehicles')}
+      tableToolbar={rows.length > 0 ? <ReportFilterBar filters={filters} /> : undefined}
       canRun={!!groupUuid}
     />
   )

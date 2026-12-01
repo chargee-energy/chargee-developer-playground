@@ -7,6 +7,39 @@ import { ReportRunner } from '../ReportRunner'
 import { pct, type ReportMetric } from '../reportMetrics'
 import { useAllBatteriesReport, type BatteryReportRow } from '../useAllBatteriesReport'
 import type { FreshnessStatus } from '../reportFreshness'
+import { ReportFilterBar } from '../ReportFilterBar'
+import { useReportFilters, type ReportFilterConfig } from '../reportFilters'
+
+const BATTERY_FILTERS: ReportFilterConfig<BatteryReportRow, keyof BatteryReportRow & string> = {
+  search: (r) => [r.addressUuid, r.sparkySerial, r.flintSerial, r.brand, r.model, r.identifier],
+  groups: [
+    {
+      id: 'status',
+      labelKey: 'status',
+      value: (r) => r.status,
+      values: ['connected', 'stale', 'disconnected'],
+      labelPrefix: 'reports.status',
+    },
+    {
+      id: 'activity',
+      labelKey: 'charge',
+      value: (r) => r.activity,
+      values: ['charging', 'discharging', 'idle', 'fault', 'unknown'],
+      labelPrefix: 'reports.batteryState',
+    },
+  ],
+  sortOptions: [
+    { key: 'lastSeen', labelKey: 'lastSeen', type: 'time' },
+    { key: 'createdAt', labelKey: 'createdAt', type: 'time' },
+    { key: 'status', labelKey: 'status' },
+    { key: 'activity', labelKey: 'charge' },
+    { key: 'batteryLevel', labelKey: 'battery', type: 'number' },
+    { key: 'brand', labelKey: 'brand' },
+    { key: 'model', labelKey: 'model' },
+    { key: 'addressUuid', labelKey: 'address' },
+  ],
+  defaultSort: { key: 'lastSeen', dir: 'desc' },
+}
 
 const STATUS_CLS: Record<FreshnessStatus, string> = {
   connected: 'bg-light-green text-green',
@@ -18,6 +51,8 @@ export function AllBatteriesReport() {
   const { t } = useTranslation()
   const { groupUuid } = useContextStore()
   const { status, progress, rows, totals, generatedAt, error, run, cancel } = useAllBatteriesReport(groupUuid)
+  const filters = useReportFilters(rows, BATTERY_FILTERS)
+  const { view } = filters
 
   const cols: Column<BatteryReportRow>[] = [
     { key: 'addressUuid', header: t('reports.col.address') },
@@ -41,14 +76,19 @@ export function AllBatteriesReport() {
       header: t('reports.col.lastSeen'),
       render: (r) => (r.lastSeen ? new Date(r.lastSeen).toLocaleString() : '—'),
     },
+    {
+      key: 'createdAt',
+      header: t('reports.col.createdAt'),
+      render: (r) => (r.createdAt ? new Date(r.createdAt).toLocaleString() : '—'),
+    },
   ]
 
   const metrics: ReportMetric[] = useMemo(() => {
-    const total = rows.length
-    const connected = rows.filter((r) => r.status === 'connected').length
-    const stale = rows.filter((r) => r.status === 'stale').length
-    const disconnected = rows.filter((r) => r.status === 'disconnected').length
-    const charging = rows.filter((r) => r.activity === 'charging').length
+    const total = view.length
+    const connected = view.filter((r) => r.status === 'connected').length
+    const stale = view.filter((r) => r.status === 'stale').length
+    const disconnected = view.filter((r) => r.status === 'disconnected').length
+    const charging = view.filter((r) => r.activity === 'charging').length
     return [
       { label: t('reports.metrics.totalBatteries'), value: total },
       {
@@ -61,7 +101,7 @@ export function AllBatteriesReport() {
       { label: t('reports.metrics.disconnected'), value: `${pct(disconnected, total)}%`, sub: `${disconnected} / ${total}` },
       { label: t('reports.metrics.charging'), value: `${pct(charging, total)}%`, sub: `${charging} / ${total}` },
     ]
-  }, [rows, totals, t])
+  }, [view, totals, t])
 
   return (
     <ReportRunner
@@ -69,7 +109,7 @@ export function AllBatteriesReport() {
       description={t('reports.templates.allBatteries.description')}
       status={status}
       progress={progress}
-      rows={rows}
+      rows={view}
       generatedAt={generatedAt}
       error={error}
       onRun={run}
@@ -78,7 +118,8 @@ export function AllBatteriesReport() {
       rowKey={(r, i) => `${r.addressUuid}-${r.identifier}-${i}`}
       metrics={metrics}
       csvFilename={`all-batteries-${new Date().toISOString().slice(0, 10)}.csv`}
-      emptyMessage={t('reports.emptyBatteries')}
+      emptyMessage={rows.length ? t('reports.filters.noMatches') : t('reports.emptyBatteries')}
+      tableToolbar={rows.length > 0 ? <ReportFilterBar filters={filters} /> : undefined}
       canRun={!!groupUuid}
     />
   )
