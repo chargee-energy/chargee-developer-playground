@@ -1,10 +1,21 @@
-import { type ReactNode } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
+import { ChevronDownIcon, ChevronUpDownIcon, ChevronUpIcon } from '@heroicons/react/20/solid'
 import { JsonViewer } from './JsonViewer'
 
 export interface Column<T> {
   key: string
   header: string
   render?: (row: T) => ReactNode
+  /** Makes the column sortable by this value. Null sorts last in both directions. */
+  sortValue?: (row: T) => string | number | null
+}
+
+type SortState = { key: string; dir: 'asc' | 'desc' } | null
+
+function compare(a: string | number | null, b: string | number | null, dir: 'asc' | 'desc'): number {
+  if (a == null || b == null) return a == null ? (b == null ? 0 : 1) : -1
+  const c = typeof a === 'number' && typeof b === 'number' ? a - b : String(a).localeCompare(String(b))
+  return dir === 'asc' ? c : -c
 }
 
 interface DataTableProps<T> {
@@ -35,6 +46,18 @@ export function DataTable<T extends Record<string, any>>({
   emptyMessage,
   onRowClick,
 }: DataTableProps<T>) {
+  const [sort, setSort] = useState<SortState>(null)
+  const sortCol = sort ? columns?.find((c) => c.key === sort.key && c.sortValue) : undefined
+  const sorted = useMemo(() => {
+    if (!sort || !sortCol?.sortValue) return rows
+    const value = sortCol.sortValue
+    return [...rows].sort((a, b) => compare(value(a), value(b), sort.dir))
+  }, [rows, sort, sortCol])
+
+  // Header click cycles ascending → descending → original order.
+  const toggleSort = (key: string) =>
+    setSort((s) => (s?.key !== key ? { key, dir: 'asc' } : s.dir === 'asc' ? { key, dir: 'desc' } : null))
+
   if (!rows.length) {
     return <p className="py-8 text-center text-sm text-text-gray">{emptyMessage || 'No data'}</p>
   }
@@ -51,14 +74,35 @@ export function DataTable<T extends Record<string, any>>({
         <thead>
           <tr className="border-b border-beige-2 text-left">
             {cols.map((c) => (
-              <th key={c.key} className="whitespace-nowrap px-3 py-2 text-11 font-bold uppercase tracking-wide text-text-gray">
-                {c.header}
+              <th
+                key={c.key}
+                className="whitespace-nowrap px-3 py-2 text-11 font-bold uppercase tracking-wide text-text-gray"
+                aria-sort={sort?.key === c.key ? (sort.dir === 'asc' ? 'ascending' : 'descending') : undefined}
+              >
+                {c.sortValue ? (
+                  <button
+                    type="button"
+                    onClick={() => toggleSort(c.key)}
+                    className="inline-flex items-center gap-1 uppercase tracking-wide hover:text-dark-purple"
+                  >
+                    {c.header}
+                    {sort?.key !== c.key ? (
+                      <ChevronUpDownIcon className="size-4 opacity-50" />
+                    ) : sort.dir === 'asc' ? (
+                      <ChevronUpIcon className="size-4 text-dark-purple" />
+                    ) : (
+                      <ChevronDownIcon className="size-4 text-dark-purple" />
+                    )}
+                  </button>
+                ) : (
+                  c.header
+                )}
               </th>
             ))}
           </tr>
         </thead>
         <tbody>
-          {rows.map((row, i) => (
+          {sorted.map((row, i) => (
             <tr
               key={rowKey ? rowKey(row, i) : i}
               onClick={onRowClick ? () => onRowClick(row) : undefined}
