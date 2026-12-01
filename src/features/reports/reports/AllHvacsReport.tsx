@@ -7,6 +7,40 @@ import { ReportRunner } from '../ReportRunner'
 import { pct, type ReportMetric } from '../reportMetrics'
 import { useAllHvacsReport, type HvacReportRow } from '../useAllHvacsReport'
 import type { FreshnessStatus } from '../reportFreshness'
+import { ReportFilterBar } from '../ReportFilterBar'
+import { useReportFilters, type ReportFilterConfig } from '../reportFilters'
+
+const HVAC_FILTERS: ReportFilterConfig<HvacReportRow, keyof HvacReportRow & string> = {
+  search: (r) => [r.addressUuid, r.sparkySerial, r.flintSerial, r.brand, r.model, r.identifier],
+  groups: [
+    {
+      id: 'status',
+      labelKey: 'status',
+      value: (r) => r.status,
+      values: ['connected', 'stale', 'disconnected'],
+      labelPrefix: 'reports.status',
+    },
+    {
+      id: 'activity',
+      labelKey: 'activity',
+      value: (r) => (r.isActive == null ? null : r.isActive ? 'active' : 'idle'),
+      values: ['active', 'idle'],
+      labelPrefix: 'reports.hvacState',
+    },
+  ],
+  sortOptions: [
+    { key: 'lastSeen', labelKey: 'lastSeen', type: 'time' },
+    { key: 'createdAt', labelKey: 'createdAt', type: 'time' },
+    { key: 'status', labelKey: 'status' },
+    { key: 'isActive', labelKey: 'activity', type: 'number' },
+    { key: 'currentTemperature', labelKey: 'temperature', type: 'number' },
+    { key: 'category', labelKey: 'category' },
+    { key: 'brand', labelKey: 'brand' },
+    { key: 'model', labelKey: 'model' },
+    { key: 'addressUuid', labelKey: 'address' },
+  ],
+  defaultSort: { key: 'lastSeen', dir: 'desc' },
+}
 
 const STATUS_CLS: Record<FreshnessStatus, string> = {
   connected: 'bg-light-green text-green',
@@ -18,6 +52,8 @@ export function AllHvacsReport() {
   const { t } = useTranslation()
   const { groupUuid } = useContextStore()
   const { status, progress, rows, totals, generatedAt, error, run, cancel } = useAllHvacsReport(groupUuid)
+  const filters = useReportFilters(rows, HVAC_FILTERS)
+  const { view } = filters
 
   const cols: Column<HvacReportRow>[] = [
     { key: 'addressUuid', header: t('reports.col.address') },
@@ -50,14 +86,19 @@ export function AllHvacsReport() {
       header: t('reports.col.lastSeen'),
       render: (r) => (r.lastSeen ? new Date(r.lastSeen).toLocaleString() : '—'),
     },
+    {
+      key: 'createdAt',
+      header: t('reports.col.createdAt'),
+      render: (r) => (r.createdAt ? new Date(r.createdAt).toLocaleString() : '—'),
+    },
   ]
 
   const metrics: ReportMetric[] = useMemo(() => {
-    const total = rows.length
-    const connected = rows.filter((r) => r.status === 'connected').length
-    const stale = rows.filter((r) => r.status === 'stale').length
-    const disconnected = rows.filter((r) => r.status === 'disconnected').length
-    const active = rows.filter((r) => r.isActive === true).length
+    const total = view.length
+    const connected = view.filter((r) => r.status === 'connected').length
+    const stale = view.filter((r) => r.status === 'stale').length
+    const disconnected = view.filter((r) => r.status === 'disconnected').length
+    const active = view.filter((r) => r.isActive === true).length
     return [
       { label: t('reports.metrics.totalHvacs'), value: total },
       {
@@ -70,7 +111,7 @@ export function AllHvacsReport() {
       { label: t('reports.metrics.disconnected'), value: `${pct(disconnected, total)}%`, sub: `${disconnected} / ${total}` },
       { label: t('reports.metrics.active'), value: `${pct(active, total)}%`, sub: `${active} / ${total}` },
     ]
-  }, [rows, totals, t])
+  }, [view, totals, t])
 
   return (
     <ReportRunner
@@ -78,7 +119,7 @@ export function AllHvacsReport() {
       description={t('reports.templates.allHvacs.description')}
       status={status}
       progress={progress}
-      rows={rows}
+      rows={view}
       generatedAt={generatedAt}
       error={error}
       onRun={run}
@@ -87,7 +128,8 @@ export function AllHvacsReport() {
       rowKey={(r, i) => `${r.addressUuid}-${r.identifier}-${i}`}
       metrics={metrics}
       csvFilename={`all-hvacs-${new Date().toISOString().slice(0, 10)}.csv`}
-      emptyMessage={t('reports.emptyHvacs')}
+      emptyMessage={rows.length ? t('reports.filters.noMatches') : t('reports.emptyHvacs')}
+      tableToolbar={rows.length > 0 ? <ReportFilterBar filters={filters} /> : undefined}
       canRun={!!groupUuid}
     />
   )

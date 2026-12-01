@@ -36,6 +36,7 @@ export interface BatteryReportRow {
   activity: BatteryActivity
   status: FreshnessStatus
   lastSeen: string | null
+  createdAt: string | null
 }
 
 function buildRows(address: GroupAddressDto, batteries: BatteryDto[]): BatteryReportRow[] {
@@ -53,6 +54,7 @@ function buildRows(address: GroupAddressDto, batteries: BatteryDto[]): BatteryRe
       activity: toActivity(cs.status),
       status: deriveFreshness(lastSeen, BATTERY_STALE_MS),
       lastSeen,
+      createdAt: b.createdAt ?? null,
     }
   })
 }

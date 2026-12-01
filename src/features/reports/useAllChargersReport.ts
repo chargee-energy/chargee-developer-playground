@@ -19,6 +19,7 @@ export interface ChargerReportRow {
   status: FreshnessStatus
   activity: ChargeActivity
   lastSeen: string | null
+  createdAt: string | null
 }
 
 function buildRows(address: GroupAddressDto, chargers: ChargerDto[]): ChargerReportRow[] {
@@ -40,6 +41,7 @@ function buildRows(address: GroupAddressDto, chargers: ChargerDto[]): ChargerRep
       status: deriveFreshness(lastSeen, connectionType === 'local' ? LOCAL_STALE_MS : CLOUD_STALE_MS),
       activity,
       lastSeen,
+      createdAt: c.createdAt ?? null,
     }
   })
 }

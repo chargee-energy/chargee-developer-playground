@@ -12,6 +12,7 @@ export interface MeterReportRow {
   meterNumber: string | null
   eanElectricity: string | null
   eanGas: string | null
+  createdAt: string | null
 }
 
 function buildRows(address: GroupAddressDto, meters: SmartMeterDto[]): MeterReportRow[] {
@@ -24,6 +25,7 @@ function buildRows(address: GroupAddressDto, meters: SmartMeterDto[]): MeterRepo
     meterNumber: m.meterNumber ?? null,
     eanElectricity: m.eanElectricity ?? null,
     eanGas: m.eanGas ?? null,
+    createdAt: m.createdAt ?? null,
   }))
 }
 

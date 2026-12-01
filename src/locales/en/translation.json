@@ -345,7 +345,7 @@
       "searchPlaceholder": "Address, serial, brand, model…",
       "sortBy": "Sort by",
       "clear": "Clear filters",
-      "noMatches": "No inverters match the current filters.",
+      "noMatches": "No rows match the current filters.",
       "dir": {
         "asc": "Ascending",
         "desc": "Descending"

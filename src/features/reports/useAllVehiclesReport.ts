@@ -22,6 +22,7 @@ export interface VehicleReportRow {
   isPluggedIn: boolean | null
   status: FreshnessStatus
   lastSeen: string | null
+  createdAt: string | null
 }
 
 function toStr(v: unknown): string | null {
@@ -57,6 +58,7 @@ function buildRows(address: GroupAddressDto, vehicles: VehicleDto[]): VehicleRep
       isPluggedIn: typeof charge.isPluggedIn === 'boolean' ? charge.isPluggedIn : null,
       status: deriveFreshness(lastSeen, VEHICLE_STALE_MS),
       lastSeen,
+      createdAt: v.createdAt ?? null,
     }
   })
 }
