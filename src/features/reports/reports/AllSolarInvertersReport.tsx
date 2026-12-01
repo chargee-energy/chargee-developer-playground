@@ -81,6 +81,7 @@ export function AllSolarInvertersReport() {
       key: 'createdAt',
       header: t('reports.col.createdAt'),
       render: (r) => (r.createdAt ? new Date(r.createdAt).toLocaleString() : '—'),
+      sortValue: (r) => (r.createdAt ? new Date(r.createdAt).getTime() : null),
     },
   ]
 
