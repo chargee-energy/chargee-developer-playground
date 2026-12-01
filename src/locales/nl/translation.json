@@ -230,6 +230,8 @@
     "model": "Model",
     "groups": {
       "title": "Groepen",
+      "steerable": "stuurbaar",
+      "aggregatable": "aggregeerbaar",
       "subtitle": "Geen endpoint koppelt een adres aan zijn groepen, of aan zijn sparky en flint. Alle zichtbare groepen doorlopen geeft beide antwoorden.",
       "scan": "Zoek groepen",
       "rescan": "Opnieuw zoeken",
@@ -315,6 +317,7 @@
       "status": "Productie",
       "sparkyStatus": "Sparky",
       "lastProduction": "Laatste productie",
+      "createdAt": "Aangemaakt op",
       "battery": "Accu",
       "charge": "Laadstatus",
       "lastSeen": "Laatst gezien",
@@ -906,7 +909,17 @@
     "funnelOfOrdersShort": "van bestellingen",
     "funnelOfFulfilled": "{{pct}}% van afgerond",
     "funnelOfFulfilledShort": "van afgerond",
-    "funnelPickGroup": "kies een groep"
+    "funnelPickGroup": "kies een groep",
+    "dateRangeLabel": "Aangemaakt",
+    "dateRangeFrom": "Van",
+    "dateRangeTo": "Tot",
+    "dateRange_all": "Altijd",
+    "dateRange_thisWeek": "Deze week",
+    "dateRange_lastWeek": "Vorige week",
+    "dateRange_thisMonth": "Deze maand",
+    "dateRange_lastMonth": "Vorige maand",
+    "dateRange_last30": "Laatste 30 dagen",
+    "dateRange_custom": "Aangepast bereik"
   },
   "console": {
     "title": "API Console",

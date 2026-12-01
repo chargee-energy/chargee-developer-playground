@@ -16,6 +16,103 @@ export interface ApiEndpoint {
 export const API_ENDPOINTS: ApiEndpoint[] = [
   {
     "method": "POST",
+    "path": "/api/v2/addresses",
+    "operationId": "AddressController_createAddress_v2",
+    "tag": "Addresses",
+    "summary": "Create an address",
+    "bodyExample": {
+      "location": {
+        "postalCode": "1012 AB",
+        "houseNumber": "42",
+        "houseNumberAdd": "B",
+        "street": "Dam",
+        "city": "Amsterdam",
+        "country": "NL"
+      },
+      "appliances": null,
+      "terms": null,
+      "contractType": "dynamic"
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/api/v2/addresses/{address_uuid}",
+    "operationId": "AddressController_getAddress_v2",
+    "tag": "Addresses",
+    "summary": "Get an address"
+  },
+  {
+    "method": "PATCH",
+    "path": "/api/v2/addresses/{address_uuid}",
+    "operationId": "AddressController_updateAddress_v2",
+    "tag": "Addresses",
+    "summary": "Modify an address",
+    "bodyExample": {
+      "location": {
+        "postalCode": "1012 AB",
+        "houseNumber": "42",
+        "houseNumberAdd": "B",
+        "street": "Dam",
+        "city": "Amsterdam",
+        "country": "NL"
+      },
+      "appliances": {
+        "hasSolar": false,
+        "hasElectricVehicle": false,
+        "hasHeatPump": false,
+        "hasHomeBattery": false
+      },
+      "terms": {
+        "accepted": false,
+        "docVersion": "2026-01",
+        "acceptedAt": "2026-06-22T14:30:00.000Z"
+      },
+      "contractType": "dynamic"
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/api/v2/addresses/{address_uuid}/access",
+    "operationId": "AddressAccessController_listAccess_v2",
+    "tag": "Addresses",
+    "summary": "List access grants on an address",
+    "queryExample": {
+      "role": "admin",
+      "isActive": false,
+      "limit": 100,
+      "offset": 0
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/api/v2/addresses/{address_uuid}/access",
+    "operationId": "AddressAccessController_grantAccess_v2",
+    "tag": "Addresses",
+    "summary": "Grant a customer access to an address",
+    "bodyExample": {
+      "sub": "4f1c2e8a-9b3d-4a7e-8c21-5d6f7a8b9c0d",
+      "role": "guest"
+    }
+  },
+  {
+    "method": "PATCH",
+    "path": "/api/v2/addresses/{address_uuid}/access/{sub}",
+    "operationId": "AddressAccessController_updateAccess_v2",
+    "tag": "Addresses",
+    "summary": "Change a customer's access level",
+    "bodyExample": {
+      "role": "admin"
+    }
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/v2/addresses/{address_uuid}/access/{sub}",
+    "operationId": "AddressAccessController_revokeAccess_v2",
+    "tag": "Addresses",
+    "summary": "Revoke a customer's access to an address"
+  },
+  {
+    "method": "POST",
     "path": "/api/v2/auth/login",
     "operationId": "AuthController_login_v2",
     "tag": "Auth",
@@ -299,6 +396,17 @@ export const API_ENDPOINTS: ApiEndpoint[] = [
   },
   {
     "method": "GET",
+    "path": "/api/v2/groups/{group_uuid}/solar-inverters",
+    "operationId": "GroupController_getGroupSolarInverters_v2",
+    "tag": "Groups",
+    "summary": "Get solar inverters across every address in a group",
+    "queryExample": {
+      "limit": 100,
+      "offset": 0
+    }
+  },
+  {
+    "method": "GET",
     "path": "/api/v2/addresses/{address_uuid}/hvacs",
     "operationId": "HvacController_getHvacsForAddress_v2",
     "tag": "HVACs",
@@ -377,7 +485,8 @@ export const API_ENDPOINTS: ApiEndpoint[] = [
     "queryExample": {
       "resolution": "hourly",
       "fromDate": "2026-01-01T00:00:00+01:00",
-      "toDate": "2026-01-01T00:00:00+01:00"
+      "toDate": "2026-01-01T00:00:00+01:00",
+      "timezone": "Europe/Amsterdam"
     }
   },
   {
@@ -389,7 +498,8 @@ export const API_ENDPOINTS: ApiEndpoint[] = [
     "queryExample": {
       "resolution": "hourly",
       "fromDate": "2026-01-01T00:00:00+01:00",
-      "toDate": "2026-01-01T00:00:00+01:00"
+      "toDate": "2026-01-01T00:00:00+01:00",
+      "timezone": "Europe/Amsterdam"
     }
   },
   {
@@ -486,7 +596,8 @@ export const API_ENDPOINTS: ApiEndpoint[] = [
     "queryExample": {
       "resolution": "hourly",
       "fromDate": "2026-01-01T00:00:00+01:00",
-      "toDate": "2026-01-01T00:00:00+01:00"
+      "toDate": "2026-01-01T00:00:00+01:00",
+      "timezone": "Europe/Amsterdam"
     }
   },
   {
@@ -496,7 +607,8 @@ export const API_ENDPOINTS: ApiEndpoint[] = [
     "tag": "Solar Inverters",
     "summary": "Get the production forecast for a date of a solar inverter",
     "queryExample": {
-      "date": ""
+      "date": "",
+      "forecast_type": ""
     }
   },
   {
