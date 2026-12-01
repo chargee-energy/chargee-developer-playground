@@ -230,6 +230,8 @@
     "model": "Model",
     "groups": {
       "title": "Groups",
+      "steerable": "steerable",
+      "aggregatable": "aggregatable",
       "subtitle": "No endpoint maps an address to its groups, or to its sparky and flint. Paging every group you can see answers both.",
       "scan": "Find groups",
       "rescan": "Scan again",
@@ -315,6 +317,7 @@
       "status": "Production",
       "sparkyStatus": "Sparky",
       "lastProduction": "Last production",
+      "createdAt": "Created at",
       "battery": "Battery",
       "charge": "Charge",
       "lastSeen": "Last seen",
@@ -906,7 +909,17 @@
     "funnelOfOrdersShort": "of orders",
     "funnelOfFulfilled": "{{pct}}% of fulfilled",
     "funnelOfFulfilledShort": "of fulfilled",
-    "funnelPickGroup": "pick a group"
+    "funnelPickGroup": "pick a group",
+    "dateRangeLabel": "Created",
+    "dateRangeFrom": "From",
+    "dateRangeTo": "To",
+    "dateRange_all": "All time",
+    "dateRange_thisWeek": "This week",
+    "dateRange_lastWeek": "Last week",
+    "dateRange_thisMonth": "This month",
+    "dateRange_lastMonth": "Last month",
+    "dateRange_last30": "Last 30 days",
+    "dateRange_custom": "Custom range"
   },
   "console": {
     "title": "API Console",

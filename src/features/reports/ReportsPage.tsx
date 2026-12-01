@@ -39,11 +39,11 @@ export function ReportsPage() {
   const canLookup = useCanLookupAddresses()
   const [selectedId, setSelectedId] = useState<string | null>(null)
 
-  // Whether the selected group is a curtailment pool (gates pool-only reports).
+  // Whether the selected group is a curtailment pool (gates pool-only reports):
+  // a steerable group, i.e. one flex schedules can be sent for.
   // Uses the same cached groups query as the context bar.
   const groupsQuery = useGroupControllerGetGroupsV2({ limit: 1000 }, { query: { enabled: !!groupUuid } })
-  const isCurtailmentPool =
-    groupsQuery.data?.results?.find((g) => g.uuid === groupUuid)?.groupKind === 'CURTAILMENT_POOL'
+  const isCurtailmentPool = !!groupsQuery.data?.results?.find((g) => g.uuid === groupUuid)?.steerable
   // An address looked up without a group has no pool to check against, so
   // pool-only reports stay available and the API decides whether there's data.
   const canSee = (tpl: ReportTemplate) => !tpl.curtailmentPoolOnly || !groupUuid || isCurtailmentPool

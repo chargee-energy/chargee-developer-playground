@@ -86,13 +86,14 @@ onSessionChange((token) => {
   else useAuthStore.setState({ user: null, token: null, isAuthenticated: false, loading: false })
 })
 
-// Internal Chargee roles that aren't limited to assigned groups. Compared as
-// strings: the generated role enum predates `support` (`npm run api:sync`).
-const UNSCOPED_ROLES = ['admin', 'support']
-// Roles whose write requests the API rejects.
-const READ_ONLY_ROLES = ['support']
+type Role = UserDto['role']
 
-const hasRole = (roles: string[]) => (s: AuthState) => roles.includes(String(s.user?.role ?? ''))
+// Internal Chargee roles that aren't limited to assigned groups.
+const UNSCOPED_ROLES: Role[] = ['admin', 'support']
+// Roles whose write requests the API rejects.
+const READ_ONLY_ROLES: Role[] = ['support']
+
+const hasRole = (roles: Role[]) => (s: AuthState) => !!s.user && roles.includes(s.user.role)
 
 /** Whether the user can look up any single address, not just their groups'. */
 export const useCanLookupAddresses = () => useAuthStore(hasRole(UNSCOPED_ROLES))

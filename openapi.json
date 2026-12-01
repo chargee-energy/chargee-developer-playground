@@ -124,7 +124,7 @@
     },
     "/api/v2/groups": {
       "get": {
-        "description": "Retrieves all groups that the current user is assigned to through UserGroup relationships.",
+        "description": "- **Permission:** `READ_GROUPS`\n- **Roles:** `read_p1_user`, `extended_user`, `flex_dispatch`, `flex_management`, `read_user`\n\nRetrieves all groups that the current user is assigned to through UserGroup relationships.",
         "operationId": "GroupController_getGroups_v2",
         "parameters": [
           {
@@ -170,6 +170,9 @@
           },
           "401": {
             "description": "Unauthorized - Invalid or missing authentication token"
+          },
+          "403": {
+            "description": "Forbidden — the caller's role lacks the required permission (`READ_GROUPS`)."
           }
         },
         "security": [
@@ -180,12 +183,15 @@
         "summary": "Get groups assigned to the authenticated user",
         "tags": [
           "Groups"
+        ],
+        "x-required-permissions": [
+          "READ_GROUPS"
         ]
       }
     },
     "/api/v2/groups/{group_uuid}/addresses": {
       "get": {
-        "description": "Retrieves all addresses that are registered to the provided group UUID in Amber. Admin users can access any group, regular users can only access groups they are assigned to.",
+        "description": "- **Permission:** `READ_ADDRESS_INFORMATION`\n- **Roles:** `read_p1_user`, `extended_user`, `flex_dispatch`, `flex_management`, `read_user`\n\nRetrieves all addresses that are registered to the provided group UUID in Amber. Admin users can access any group, regular users can only access groups they are assigned to.",
         "operationId": "GroupController_getGroupSparkies_v2",
         "parameters": [
           {
@@ -254,12 +260,92 @@
         "summary": "Get addresses assigned to a specific group",
         "tags": [
           "Groups"
+        ],
+        "x-required-permissions": [
+          "READ_ADDRESS_INFORMATION"
+        ]
+      }
+    },
+    "/api/v2/groups/{group_uuid}/solar-inverters": {
+      "get": {
+        "description": "- **Permission:** `READ_SOLAR_DATA`\n- **Roles:** `extended_user`, `flex_management`, `read_user`\n\nRetrieves every solar inverter across every address registered to the provided group UUID in Amber, in one paginated call. Admin users can access any group, regular users can only access groups they are assigned to.",
+        "operationId": "GroupController_getGroupSolarInverters_v2",
+        "parameters": [
+          {
+            "name": "group_uuid",
+            "required": true,
+            "in": "path",
+            "description": "UUID of the group",
+            "schema": {
+              "example": "123e4567-e89b-12d3-a456-426614174000",
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Max number of inverters to return",
+            "schema": {
+              "minimum": 1,
+              "maximum": 1000,
+              "default": 100,
+              "example": 100,
+              "type": "number"
+            }
+          },
+          {
+            "name": "offset",
+            "required": false,
+            "in": "query",
+            "description": "Number of inverters to jump before returning results",
+            "schema": {
+              "minimum": 0,
+              "default": 0,
+              "example": 0,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/PaginatedGroupSolarInverterDtoResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid group UUID"
+          },
+          "403": {
+            "description": "Access denied - User does not have access to this group"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get solar inverters across every address in a group",
+        "tags": [
+          "Groups"
+        ],
+        "x-required-permissions": [
+          "READ_SOLAR_DATA"
         ]
       }
     },
     "/api/v2/groups/{group_uuid}/addresses/{address_uuid}": {
       "post": {
-        "description": "Adds or reactivates address membership in a CURTAILMENT_POOL group. Repeating the request while membership is already active returns action unchanged (200). Requires partner ownership of the address in a PARTNER group accessible to the user.",
+        "description": "- **Permission:** `DYNAMIC_GROUP_MANAGEMENT`\n- **Roles:** `extended_user`, `flex_management`\n\nAdds or reactivates address membership in a steerable or aggregatable group. Repeating the request while membership is already active returns action unchanged (200). Requires partner ownership of the address in a non-steerable group.",
         "operationId": "GroupController_addGroupAddress_v2",
         "parameters": [
           {
@@ -322,10 +408,13 @@
         "summary": "Add an address to a curtailment pool group",
         "tags": [
           "Groups"
+        ],
+        "x-required-permissions": [
+          "DYNAMIC_GROUP_MANAGEMENT"
         ]
       },
       "delete": {
-        "description": "Soft-disconnects address membership from a CURTAILMENT_POOL group.",
+        "description": "- **Permission:** `DYNAMIC_GROUP_MANAGEMENT`\n- **Roles:** `extended_user`, `flex_management`\n\nSoft-disconnects address membership from a steerable or aggregatable group.",
         "operationId": "GroupController_removeGroupAddress_v2",
         "parameters": [
           {
@@ -375,12 +464,15 @@
         "summary": "Remove an address from a curtailment pool group",
         "tags": [
           "Groups"
+        ],
+        "x-required-permissions": [
+          "DYNAMIC_GROUP_MANAGEMENT"
         ]
       }
     },
     "/api/v2/groups/{group_uuid}/flex/aggregation": {
       "get": {
-        "description": "Returns a paginated list of aggregated readings for the group over a time range, based on Redis-backed interval data.",
+        "description": "- **Permission:** `READ_GROUP_FLEX_DATA`\n- **Roles:** `read_p1_user`, `extended_user`, `flex_dispatch`, `flex_management`, `read_user`\n\nReturns a paginated list of aggregated readings for the group over a time range, based on Redis-backed interval data.",
         "operationId": "GroupFlexAggregationController_listAggregates_v2",
         "parameters": [
           {
@@ -466,6 +558,9 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "Forbidden — the caller's role lacks the required permission (`READ_GROUP_FLEX_DATA`)."
           }
         },
         "security": [
@@ -476,12 +571,15 @@
         "summary": "Get aggregated solar inverter production and flex metrics for a group",
         "tags": [
           "Groups"
+        ],
+        "x-required-permissions": [
+          "READ_GROUP_FLEX_DATA"
         ]
       }
     },
     "/api/v2/groups/{group_uuid}/flex/aggregates/latest": {
       "get": {
-        "description": "Returns the most recent aggregated reading for the group from Redis-backed interval data.",
+        "description": "- **Permission:** `READ_GROUP_FLEX_DATA`\n- **Roles:** `read_p1_user`, `extended_user`, `flex_dispatch`, `flex_management`, `read_user`\n\nReturns the most recent aggregated reading for the group from Redis-backed interval data.",
         "operationId": "GroupFlexAggregationController_latestAggregate_v2",
         "parameters": [
           {
@@ -505,6 +603,9 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "Forbidden — the caller's role lacks the required permission (`READ_GROUP_FLEX_DATA`)."
           }
         },
         "security": [
@@ -515,12 +616,15 @@
         "summary": "Get the latest aggregated solar inverter production and flex metrics for a group",
         "tags": [
           "Groups"
+        ],
+        "x-required-permissions": [
+          "READ_GROUP_FLEX_DATA"
         ]
       }
     },
     "/api/v2/groups/{group_uuid}/flex/schedules": {
       "post": {
-        "description": "Create or overwrite a flex schedule for a group at a given time.",
+        "description": "- **Permission:** `STEER_GROUP_BASED_FLEX`\n- **Roles:** `read_p1_user`, `extended_user`, `flex_dispatch`, `read_user`\n\nCreate or overwrite a flex schedule for a group at a given time.",
         "operationId": "GroupFlexScheduleController_add_v2",
         "parameters": [
           {
@@ -578,6 +682,9 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "Forbidden — the caller's role lacks the required permission (`STEER_GROUP_BASED_FLEX`)."
           }
         },
         "security": [
@@ -588,10 +695,13 @@
         "summary": "Create flex schedule for a group",
         "tags": [
           "Groups"
+        ],
+        "x-required-permissions": [
+          "STEER_GROUP_BASED_FLEX"
         ]
       },
       "get": {
-        "description": "Retrieves a list of flex schedules for a given group UUID.",
+        "description": "- **Permission:** `READ_GROUP_FLEX_DATA`\n- **Roles:** `read_p1_user`, `extended_user`, `flex_dispatch`, `flex_management`, `read_user`\n\nRetrieves a list of flex schedules for a given group UUID.",
         "operationId": "GroupFlexScheduleController_list_v2",
         "parameters": [
           {
@@ -654,6 +764,9 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "Forbidden — the caller's role lacks the required permission (`READ_GROUP_FLEX_DATA`)."
           }
         },
         "security": [
@@ -664,12 +777,15 @@
         "summary": "List flex schedules for a group",
         "tags": [
           "Groups"
+        ],
+        "x-required-permissions": [
+          "READ_GROUP_FLEX_DATA"
         ]
       }
     },
     "/api/v2/groups/{group_uuid}/flex/schedules/{schedule_uuid}": {
       "get": {
-        "description": "Get a specific flex schedule by group UUID and schedule UUID. The schedule must belong to the given group.",
+        "description": "- **Permission:** `READ_GROUP_FLEX_DATA`\n- **Roles:** `read_p1_user`, `extended_user`, `flex_dispatch`, `flex_management`, `read_user`\n\nGet a specific flex schedule by group UUID and schedule UUID. The schedule must belong to the given group.",
         "operationId": "GroupFlexScheduleController_findByUuid_v2",
         "parameters": [
           {
@@ -704,6 +820,9 @@
               }
             }
           },
+          "403": {
+            "description": "Forbidden — the caller's role lacks the required permission (`READ_GROUP_FLEX_DATA`)."
+          },
           "404": {
             "description": "Flex schedule not found"
           }
@@ -716,10 +835,13 @@
         "summary": "Get a flex schedule for a group",
         "tags": [
           "Groups"
+        ],
+        "x-required-permissions": [
+          "READ_GROUP_FLEX_DATA"
         ]
       },
       "delete": {
-        "description": "Deletes all future flex schedules for the given group, starting after the current active schedule. The schedule_uuid is used to ensure the schedule exists and belongs to the group; the deletion always operates on all future schedules as defined by the underlying service.",
+        "description": "- **Permission:** `STEER_GROUP_BASED_FLEX`\n- **Roles:** `read_p1_user`, `extended_user`, `flex_dispatch`, `read_user`\n\nDeletes all future flex schedules for the given group, starting after the current active schedule. The schedule_uuid is used to ensure the schedule exists and belongs to the group; the deletion always operates on all future schedules as defined by the underlying service.",
         "operationId": "GroupFlexScheduleController_delete_v2",
         "parameters": [
           {
@@ -747,6 +869,9 @@
           "204": {
             "description": "Future flex schedules deleted successfully (idempotent, no content is returned)"
           },
+          "403": {
+            "description": "Forbidden — the caller's role lacks the required permission (`STEER_GROUP_BASED_FLEX`)."
+          },
           "404": {
             "description": "Flex schedule not found for this group"
           }
@@ -759,6 +884,9 @@
         "summary": "Delete future flex schedules for a group",
         "tags": [
           "Groups"
+        ],
+        "x-required-permissions": [
+          "STEER_GROUP_BASED_FLEX"
         ]
       }
     },
@@ -799,6 +927,9 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "Forbidden — the caller's role lacks the required permission (`READ_SPARKY_DATA`)."
           }
         },
         "security": [
@@ -809,7 +940,11 @@
         "summary": "Get the electricity records from sparky for the specific date range",
         "tags": [
           "Sparky"
-        ]
+        ],
+        "x-required-permissions": [
+          "READ_SPARKY_DATA"
+        ],
+        "description": "- **Permission:** `READ_SPARKY_DATA`\n- **Roles:** `read_p1_user`, `extended_user`, `flex_management`, `read_user`"
       }
     },
     "/api/v2/sparkies/{serial_number}/gas/15min": {
@@ -849,6 +984,9 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "Forbidden — the caller's role lacks the required permission (`READ_SPARKY_DATA`)."
           }
         },
         "security": [
@@ -859,7 +997,11 @@
         "summary": "Get the gas records from sparky for the specific date range",
         "tags": [
           "Sparky"
-        ]
+        ],
+        "x-required-permissions": [
+          "READ_SPARKY_DATA"
+        ],
+        "description": "- **Permission:** `READ_SPARKY_DATA`\n- **Roles:** `read_p1_user`, `extended_user`, `flex_management`, `read_user`"
       }
     },
     "/api/v2/sparkies/{serial_number}/total/15min": {
@@ -899,6 +1041,9 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "Forbidden — the caller's role lacks the required permission (`READ_SPARKY_DATA`)."
           }
         },
         "security": [
@@ -909,7 +1054,11 @@
         "summary": "Get the electricity and gas records from sparky for the specific date range",
         "tags": [
           "Sparky"
-        ]
+        ],
+        "x-required-permissions": [
+          "READ_SPARKY_DATA"
+        ],
+        "description": "- **Permission:** `READ_SPARKY_DATA`\n- **Roles:** `read_p1_user`, `extended_user`, `flex_management`, `read_user`"
       }
     },
     "/api/v2/sparkies/{serial_number}/electricity/latest": {
@@ -937,6 +1086,9 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "Forbidden — the caller's role lacks the required permission (`READ_SPARKY_DATA`)."
           }
         },
         "security": [
@@ -947,7 +1099,11 @@
         "summary": "Get the latest electricity record from sparky for the specific serial number",
         "tags": [
           "Sparky"
-        ]
+        ],
+        "x-required-permissions": [
+          "READ_SPARKY_DATA"
+        ],
+        "description": "- **Permission:** `READ_SPARKY_DATA`\n- **Roles:** `read_p1_user`, `extended_user`, `flex_management`, `read_user`"
       }
     },
     "/api/v2/sparkies/{serial_number}/electricity/latest-p1": {
@@ -975,6 +1131,9 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "Forbidden — the caller's role lacks the required permission (`READ_SPARKY_DATA`)."
           }
         },
         "security": [
@@ -985,7 +1144,11 @@
         "summary": "Get the latest electricity p1 dsmr record from sparky for the specific serial number",
         "tags": [
           "Sparky"
-        ]
+        ],
+        "x-required-permissions": [
+          "READ_SPARKY_DATA"
+        ],
+        "description": "- **Permission:** `READ_SPARKY_DATA`\n- **Roles:** `read_p1_user`, `extended_user`, `flex_management`, `read_user`"
       }
     },
     "/api/v2/sparkies/{serial_number}/electricity/first": {
@@ -1013,6 +1176,9 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "Forbidden — the caller's role lacks the required permission (`READ_SPARKY_DATA`)."
           }
         },
         "security": [
@@ -1023,7 +1189,11 @@
         "summary": "Get the first electricity record from sparky for the specific serial number",
         "tags": [
           "Sparky"
-        ]
+        ],
+        "x-required-permissions": [
+          "READ_SPARKY_DATA"
+        ],
+        "description": "- **Permission:** `READ_SPARKY_DATA`\n- **Roles:** `read_p1_user`, `extended_user`, `flex_management`, `read_user`"
       }
     },
     "/api/v2/sparkies/{serial_number}/access": {
@@ -1051,6 +1221,9 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "Forbidden — the caller's role lacks the required permission (`READ_SPARKY_DATA`)."
           }
         },
         "security": [
@@ -1061,7 +1234,11 @@
         "summary": "Check if you have right to access the data from te sparky with the specific serial number",
         "tags": [
           "Sparky"
-        ]
+        ],
+        "x-required-permissions": [
+          "READ_SPARKY_DATA"
+        ],
+        "description": "- **Permission:** `READ_SPARKY_DATA`\n- **Roles:** `read_p1_user`, `extended_user`, `flex_management`, `read_user`"
       }
     },
     "/api/v2/sparkies/{serial_number}": {
@@ -1089,6 +1266,9 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "Forbidden — the caller's role lacks the required permission (`READ_SPARKY_DATA`)."
           }
         },
         "security": [
@@ -1099,7 +1279,11 @@
         "summary": "Get sparky details by serial number",
         "tags": [
           "Sparky"
-        ]
+        ],
+        "x-required-permissions": [
+          "READ_SPARKY_DATA"
+        ],
+        "description": "- **Permission:** `READ_SPARKY_DATA`\n- **Roles:** `read_p1_user`, `extended_user`, `flex_management`, `read_user`"
       }
     },
     "/api/v2/sparkies/box-code": {
@@ -1126,6 +1310,9 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "Forbidden — the caller's role lacks the required permission (`READ_SPARKY_DATA`)."
           }
         },
         "security": [
@@ -1136,7 +1323,11 @@
         "summary": "Get sparky details by box code",
         "tags": [
           "Sparky"
-        ]
+        ],
+        "x-required-permissions": [
+          "READ_SPARKY_DATA"
+        ],
+        "description": "- **Permission:** `READ_SPARKY_DATA`\n- **Roles:** `read_p1_user`, `extended_user`, `flex_management`, `read_user`"
       }
     },
     "/api/v2/flints/{serial_number}": {
@@ -1164,6 +1355,9 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "Forbidden — the caller's role lacks the required permission (`READ_FLINT_DATA`)."
           }
         },
         "security": [
@@ -1174,7 +1368,11 @@
         "summary": "Get flint details by serial number",
         "tags": [
           "Flint"
-        ]
+        ],
+        "x-required-permissions": [
+          "READ_FLINT_DATA"
+        ],
+        "description": "- **Permission:** `READ_FLINT_DATA`\n- **Roles:** `read_p1_user`, `extended_user`, `flex_management`, `read_user`"
       }
     },
     "/api/v2/addresses/{address_uuid}/electricity/p4/15min": {
@@ -1215,6 +1413,9 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "Forbidden — the caller's role lacks the required permission (`READ_ENERGY_DATA`)."
           }
         },
         "security": [
@@ -1225,7 +1426,11 @@
         "summary": "Electricity 15min readings for a day",
         "tags": [
           "Energy"
-        ]
+        ],
+        "x-required-permissions": [
+          "READ_ENERGY_DATA"
+        ],
+        "description": "- **Permission:** `READ_ENERGY_DATA`\n- **Roles:** `read_p1_user`, `extended_user`, `flex_management`, `read_user`"
       }
     },
     "/api/v2/addresses/{address_uuid}/electricity/p4/1day": {
@@ -1266,6 +1471,9 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "Forbidden — the caller's role lacks the required permission (`READ_ENERGY_DATA`)."
           }
         },
         "security": [
@@ -1276,7 +1484,11 @@
         "summary": "Electricity daily readings for month containing date",
         "tags": [
           "Energy"
-        ]
+        ],
+        "x-required-permissions": [
+          "READ_ENERGY_DATA"
+        ],
+        "description": "- **Permission:** `READ_ENERGY_DATA`\n- **Roles:** `read_p1_user`, `extended_user`, `flex_management`, `read_user`"
       }
     },
     "/api/v2/addresses/{address_uuid}/electricity/p4/1month": {
@@ -1317,6 +1529,9 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "Forbidden — the caller's role lacks the required permission (`READ_ENERGY_DATA`)."
           }
         },
         "security": [
@@ -1327,7 +1542,11 @@
         "summary": "Electricity monthly readings for year containing date",
         "tags": [
           "Energy"
-        ]
+        ],
+        "x-required-permissions": [
+          "READ_ENERGY_DATA"
+        ],
+        "description": "- **Permission:** `READ_ENERGY_DATA`\n- **Roles:** `read_p1_user`, `extended_user`, `flex_management`, `read_user`"
       }
     },
     "/api/v2/addresses/{address_uuid}/gas/p4/15min": {
@@ -1368,6 +1587,9 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "Forbidden — the caller's role lacks the required permission (`READ_ENERGY_DATA`)."
           }
         },
         "security": [
@@ -1378,7 +1600,11 @@
         "summary": "Gas 15min readings for a day",
         "tags": [
           "Energy"
-        ]
+        ],
+        "x-required-permissions": [
+          "READ_ENERGY_DATA"
+        ],
+        "description": "- **Permission:** `READ_ENERGY_DATA`\n- **Roles:** `read_p1_user`, `extended_user`, `flex_management`, `read_user`"
       }
     },
     "/api/v2/addresses/{address_uuid}/gas/p4/1day": {
@@ -1419,6 +1645,9 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "Forbidden — the caller's role lacks the required permission (`READ_ENERGY_DATA`)."
           }
         },
         "security": [
@@ -1429,7 +1658,11 @@
         "summary": "Gas daily readings for month containing date",
         "tags": [
           "Energy"
-        ]
+        ],
+        "x-required-permissions": [
+          "READ_ENERGY_DATA"
+        ],
+        "description": "- **Permission:** `READ_ENERGY_DATA`\n- **Roles:** `read_p1_user`, `extended_user`, `flex_management`, `read_user`"
       }
     },
     "/api/v2/addresses/{address_uuid}/gas/p4/1month": {
@@ -1470,6 +1703,9 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "Forbidden — the caller's role lacks the required permission (`READ_ENERGY_DATA`)."
           }
         },
         "security": [
@@ -1480,12 +1716,16 @@
         "summary": "Gas monthly readings for year containing date",
         "tags": [
           "Energy"
-        ]
+        ],
+        "x-required-permissions": [
+          "READ_ENERGY_DATA"
+        ],
+        "description": "- **Permission:** `READ_ENERGY_DATA`\n- **Roles:** `read_p1_user`, `extended_user`, `flex_management`, `read_user`"
       }
     },
     "/api/v2/addresses/{address_uuid}/vehicles": {
       "get": {
-        "description": "Returns a paginated list of vehicles linked to the given address.",
+        "description": "- **Permission:** `READ_VEHICLE_DATA`\n- **Roles:** `extended_user`, `flex_management`, `read_user`\n\nReturns a paginated list of vehicles linked to the given address.",
         "operationId": "VehicleController_getVehiclesForAddress_v2",
         "parameters": [
           {
@@ -1513,6 +1753,9 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "Forbidden — the caller's role lacks the required permission (`READ_VEHICLE_DATA`)."
           }
         },
         "security": [
@@ -1523,12 +1766,15 @@
         "summary": "Get all vehicles for an address",
         "tags": [
           "Vehicles"
+        ],
+        "x-required-permissions": [
+          "READ_VEHICLE_DATA"
         ]
       }
     },
     "/api/v2/addresses/{address_uuid}/chargers": {
       "get": {
-        "description": "Returns a paginated list of EV chargers linked to the given address.",
+        "description": "- **Permission:** `READ_CHARGER_DATA`\n- **Roles:** `extended_user`, `flex_management`, `read_user`\n\nReturns a paginated list of EV chargers linked to the given address.",
         "operationId": "ChargerController_getChargersForAddress_v2",
         "parameters": [
           {
@@ -1556,6 +1802,9 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "Forbidden — the caller's role lacks the required permission (`READ_CHARGER_DATA`)."
           }
         },
         "security": [
@@ -1566,12 +1815,15 @@
         "summary": "Get all chargers for an address",
         "tags": [
           "Chargers"
+        ],
+        "x-required-permissions": [
+          "READ_CHARGER_DATA"
         ]
       }
     },
     "/api/v2/addresses/{address_uuid}/chargers/{charger_uuid}/energy/consumption": {
       "get": {
-        "description": "Returns charger consumption readings. Timestamps in the response use the same offset as the fromDate/toDate query parameters (e.g. Europe/Amsterdam +01:00 or +02:00).",
+        "description": "- **Permission:** `READ_CHARGER_DATA`\n- **Roles:** `extended_user`, `flex_management`, `read_user`\n\nReturns charger consumption readings. Timestamps in the response are UTC with an explicit +00:00 offset (UtcDateTimeInterceptor).",
         "operationId": "ChargerController_listProductionEnergy_v2",
         "parameters": [
           {
@@ -1655,6 +1907,9 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "Forbidden — the caller's role lacks the required permission (`READ_CHARGER_DATA`)."
           }
         },
         "security": [
@@ -1665,6 +1920,9 @@
         "summary": "List live consumption readings from charger",
         "tags": [
           "Chargers"
+        ],
+        "x-required-permissions": [
+          "READ_CHARGER_DATA"
         ]
       }
     },
@@ -1697,6 +1955,9 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "Forbidden — the caller's role lacks the required permission (`READ_SOLAR_DATA`)."
           }
         },
         "security": [
@@ -1707,7 +1968,11 @@
         "summary": "Get all solar inverters for an address",
         "tags": [
           "Solar Inverters"
-        ]
+        ],
+        "x-required-permissions": [
+          "READ_SOLAR_DATA"
+        ],
+        "description": "- **Permission:** `READ_SOLAR_DATA`\n- **Roles:** `extended_user`, `flex_management`, `read_user`"
       }
     },
     "/api/v2/addresses/{address_uuid}/solar-inverters/{solar_inverter_uuid}": {
@@ -1746,6 +2011,9 @@
               }
             }
           },
+          "403": {
+            "description": "Forbidden — the caller's role lacks the required permission (`READ_SOLAR_DATA`)."
+          },
           "404": {
             "description": "Solar inverter not found"
           }
@@ -1758,7 +2026,11 @@
         "summary": "Get a solar inverter by UUID",
         "tags": [
           "Solar Inverters"
-        ]
+        ],
+        "x-required-permissions": [
+          "READ_SOLAR_DATA"
+        ],
+        "description": "- **Permission:** `READ_SOLAR_DATA`\n- **Roles:** `extended_user`, `flex_management`, `read_user`"
       }
     },
     "/api/v2/addresses/{address_uuid}/solar-inverters/{solar_inverter_uuid}/energy/production": {
@@ -1846,6 +2118,9 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "Forbidden — the caller's role lacks the required permission (`READ_SOLAR_DATA`)."
           }
         },
         "security": [
@@ -1856,12 +2131,16 @@
         "summary": "List live production readings from solar inverter",
         "tags": [
           "Solar Inverters"
-        ]
+        ],
+        "x-required-permissions": [
+          "READ_SOLAR_DATA"
+        ],
+        "description": "- **Permission:** `READ_SOLAR_DATA`\n- **Roles:** `extended_user`, `flex_management`, `read_user`"
       }
     },
     "/api/v2/addresses/{address_uuid}/solar-inverters/{solar_inverter_uuid}/energy/production/latest": {
       "get": {
-        "description": "Get the latest live production reading from a solar inverter. Returns a single reading, not a list.",
+        "description": "- **Permission:** `READ_SOLAR_DATA`\n- **Roles:** `extended_user`, `flex_management`, `read_user`\n\nGet the latest live production reading from a solar inverter. Returns a single reading, not a list.",
         "operationId": "SolarInvertersController_getLatestProductionEnergy_v2",
         "parameters": [
           {
@@ -1895,6 +2174,9 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "Forbidden — the caller's role lacks the required permission (`READ_SOLAR_DATA`)."
           }
         },
         "security": [
@@ -1905,12 +2187,15 @@
         "summary": "Get the latest production reading for a solar inverter",
         "tags": [
           "Solar Inverters"
+        ],
+        "x-required-permissions": [
+          "READ_SOLAR_DATA"
         ]
       }
     },
     "/api/v2/addresses/{address_uuid}/solar-inverters/{solar_inverter_uuid}/schedules": {
       "post": {
-        "description": "Create a schedule for a solar inverter",
+        "description": "- **Permission:** `STEER_SOLAR_SCHEDULE`\n- **Roles:** `extended_user`, `flex_dispatch`\n\nCreate a schedule for a solar inverter",
         "operationId": "SolarInverterScheduleController_add_v2",
         "parameters": [
           {
@@ -1954,6 +2239,9 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "Forbidden — the caller's role lacks the required permission (`STEER_SOLAR_SCHEDULE`)."
           }
         },
         "security": [
@@ -1964,10 +2252,13 @@
         "summary": "Create solar inverter schedule",
         "tags": [
           "Solar Inverters"
+        ],
+        "x-required-permissions": [
+          "STEER_SOLAR_SCHEDULE"
         ]
       },
       "get": {
-        "description": "Retrieves a list of schedules for a given solar inverter UUID. Filter by isActive to get only active or inactive schedules. Use limit and offset for pagination.",
+        "description": "- **Permission:** `READ_SOLAR_DATA`\n- **Roles:** `extended_user`, `flex_management`, `read_user`\n\nRetrieves a list of schedules for a given solar inverter UUID. Filter by isActive to get only active or inactive schedules. Use limit and offset for pagination.",
         "operationId": "SolarInverterScheduleController_list_v2",
         "parameters": [
           {
@@ -2039,6 +2330,9 @@
               }
             }
           },
+          "403": {
+            "description": "Forbidden — the caller's role lacks the required permission (`READ_SOLAR_DATA`)."
+          },
           "404": {
             "description": "No schedules found"
           }
@@ -2051,12 +2345,15 @@
         "summary": "List schedules for solar inverter",
         "tags": [
           "Solar Inverters"
+        ],
+        "x-required-permissions": [
+          "READ_SOLAR_DATA"
         ]
       }
     },
     "/api/v2/addresses/{address_uuid}/solar-inverters/{solar_inverter_uuid}/schedules/{schedule_uuid}": {
       "get": {
-        "description": "Get a schedule by address UUID, solar inverter UUID, and schedule UUID",
+        "description": "- **Permission:** `READ_SOLAR_DATA`\n- **Roles:** `extended_user`, `flex_management`, `read_user`\n\nGet a schedule by address UUID, solar inverter UUID, and schedule UUID",
         "operationId": "SolarInverterScheduleController_findByUuid_v2",
         "parameters": [
           {
@@ -2101,6 +2398,9 @@
               }
             }
           },
+          "403": {
+            "description": "Forbidden — the caller's role lacks the required permission (`READ_SOLAR_DATA`)."
+          },
           "404": {
             "description": "Schedule not found"
           }
@@ -2113,10 +2413,13 @@
         "summary": "Get a schedule",
         "tags": [
           "Solar Inverters"
+        ],
+        "x-required-permissions": [
+          "READ_SOLAR_DATA"
         ]
       },
       "delete": {
-        "description": "Delete a schedule by address UUID, solar inverter UUID, and schedule UUID",
+        "description": "- **Permission:** `STEER_SOLAR_SCHEDULE`\n- **Roles:** `extended_user`, `flex_dispatch`\n\nDelete a schedule by address UUID, solar inverter UUID, and schedule UUID",
         "operationId": "SolarInverterScheduleController_delete_v2",
         "parameters": [
           {
@@ -2154,6 +2457,9 @@
           "204": {
             "description": "Schedule deleted successfully"
           },
+          "403": {
+            "description": "Forbidden — the caller's role lacks the required permission (`STEER_SOLAR_SCHEDULE`)."
+          },
           "404": {
             "description": "Schedule not found"
           }
@@ -2166,12 +2472,15 @@
         "summary": "Delete a schedule",
         "tags": [
           "Solar Inverters"
+        ],
+        "x-required-permissions": [
+          "STEER_SOLAR_SCHEDULE"
         ]
       }
     },
     "/api/v2/addresses/{address_uuid}/solar-inverters/{solar_inverter_uuid}/flex/schedules": {
       "get": {
-        "description": "Retrieves flex schedule intervals for a solar inverter. Optionally filter by time range.",
+        "description": "- **Permission:** `READ_SOLAR_DATA`\n- **Roles:** `extended_user`, `flex_management`, `read_user`\n\nRetrieves flex schedule intervals for a solar inverter. Optionally filter by time range.",
         "operationId": "SolarInverterFlexScheduleController_list_v2",
         "parameters": [
           {
@@ -2264,6 +2573,9 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "Forbidden — the caller's role lacks the required permission (`READ_SOLAR_DATA`)."
           }
         },
         "security": [
@@ -2274,12 +2586,15 @@
         "summary": "List flex schedules for a solar inverter",
         "tags": [
           "Solar Inverters"
+        ],
+        "x-required-permissions": [
+          "READ_SOLAR_DATA"
         ]
       }
     },
     "/api/v2/addresses/{address_uuid}/solar-inverters/{solar_inverter_uuid}/flex/schedules/{schedule_uuid}": {
       "get": {
-        "description": "Get a specific flex schedule interval by schedule UUID.",
+        "description": "- **Permission:** `READ_SOLAR_DATA`\n- **Roles:** `extended_user`, `flex_management`, `read_user`\n\nGet a specific flex schedule interval by schedule UUID.",
         "operationId": "SolarInverterFlexScheduleController_findByUuid_v2",
         "parameters": [
           {
@@ -2324,6 +2639,9 @@
               }
             }
           },
+          "403": {
+            "description": "Forbidden — the caller's role lacks the required permission (`READ_SOLAR_DATA`)."
+          },
           "404": {
             "description": "Flex schedule not found"
           }
@@ -2336,12 +2654,15 @@
         "summary": "Get a flex schedule for a solar inverter",
         "tags": [
           "Solar Inverters"
+        ],
+        "x-required-permissions": [
+          "READ_SOLAR_DATA"
         ]
       }
     },
     "/api/v2/addresses/{address_uuid}/solar-inverters/{solar_inverter_uuid}/production-forecast": {
       "get": {
-        "description": "Returns production forecast intervals for the solar inverter on the given local date in Europe/Amsterdam. All timestamps in the response use the Europe/Amsterdam offset (+01:00 or +02:00).",
+        "description": "- **Permission:** `READ_SOLAR_DATA`\n- **Roles:** `extended_user`, `flex_management`, `read_user`\n\nReturns production forecast intervals for the solar inverter on the given local date in Europe/Amsterdam. All timestamps in the response use the Europe/Amsterdam offset (+01:00 or +02:00).",
         "operationId": "SolarInverterForecastController_getProductionForecastForSolarInverter_v2",
         "parameters": [
           {
@@ -2373,6 +2694,15 @@
               "type": "string",
               "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
             }
+          },
+          {
+            "name": "forecast_type",
+            "required": false,
+            "in": "query",
+            "description": "Optional forecast type to filter by (e.g. solar_hindcast_15min_900). Omit to return all forecast types, matching prior behavior.",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -2389,6 +2719,9 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "Forbidden — the caller's role lacks the required permission (`READ_SOLAR_DATA`)."
           }
         },
         "security": [
@@ -2399,12 +2732,15 @@
         "summary": "Get the production forecast for a date of a solar inverter",
         "tags": [
           "Solar Inverters"
+        ],
+        "x-required-permissions": [
+          "READ_SOLAR_DATA"
         ]
       }
     },
     "/api/v2/addresses/{address_uuid}/solar-inverters/{solar_inverter_uuid}/interval/production": {
       "get": {
-        "description": "Get aggregated production intervals in Wh for a solar inverter.",
+        "description": "- **Permission:** `READ_SOLAR_DATA`\n- **Roles:** `extended_user`, `flex_management`, `read_user`\n\nGet aggregated production intervals in Wh for a solar inverter. toDate is exclusive (request through 1 April for March). Pass optional timezone (IANA, e.g. Europe/Amsterdam) so daily/monthly buckets observe DST across a switch.",
         "operationId": "SolarInverterAggregationController_getProductionIntervals_v2",
         "parameters": [
           {
@@ -2464,6 +2800,16 @@
               "example": "2026-01-01T00:00:00+01:00",
               "type": "string"
             }
+          },
+          {
+            "name": "timezone",
+            "required": false,
+            "in": "query",
+            "description": "IANA timezone used to align daily/weekly/monthly/yearly buckets and to render response timestamps (e.g. Europe/Amsterdam). Recommended for any range spanning a daylight-saving change — without it, bucket boundaries follow the fromDate offset and do not observe DST. fromDate/toDate offsets always define the range itself.",
+            "schema": {
+              "example": "Europe/Amsterdam",
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -2480,6 +2826,9 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "Forbidden — the caller's role lacks the required permission (`READ_SOLAR_DATA`)."
           }
         },
         "security": [
@@ -2490,12 +2839,15 @@
         "summary": "Get production interval aggregation for a solar inverter",
         "tags": [
           "Solar Inverters"
+        ],
+        "x-required-permissions": [
+          "READ_SOLAR_DATA"
         ]
       }
     },
     "/api/v2/addresses/{address_uuid}/smart-meters": {
       "get": {
-        "description": "Returns a paginated list of smart meters (electricity and gas) for the given address.",
+        "description": "- **Permission:** `READ_SMARTMETER_DATA`\n- **Roles:** `read_p1_user`, `extended_user`, `flex_management`, `read_user`\n\nReturns a paginated list of smart meters (electricity and gas) for the given address.",
         "operationId": "SmartMetersController_getSmartMetersForAddress_v2",
         "parameters": [
           {
@@ -2523,6 +2875,9 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "Forbidden — the caller's role lacks the required permission (`READ_SMARTMETER_DATA`)."
           }
         },
         "security": [
@@ -2533,12 +2888,15 @@
         "summary": "Get all smart meters for an address",
         "tags": [
           "Smart Meters"
+        ],
+        "x-required-permissions": [
+          "READ_SMARTMETER_DATA"
         ]
       }
     },
     "/api/v2/addresses/{address_uuid}/smart-meters/{smart_meter_uuid}": {
       "get": {
-        "description": "Returns the detailed info (electricity & gas EANs, meter numbers, timestamps) for the given smart meter.",
+        "description": "- **Permission:** `READ_SMARTMETER_DATA`\n- **Roles:** `read_p1_user`, `extended_user`, `flex_management`, `read_user`\n\nReturns the detailed info (electricity & gas EANs, meter numbers, timestamps) for the given smart meter.",
         "operationId": "SmartMetersController_getSmartMeter_v2",
         "parameters": [
           {
@@ -2572,6 +2930,9 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "Forbidden — the caller's role lacks the required permission (`READ_SMARTMETER_DATA`)."
           }
         },
         "security": [
@@ -2582,12 +2943,15 @@
         "summary": "Get a smart meter",
         "tags": [
           "Smart Meters"
+        ],
+        "x-required-permissions": [
+          "READ_SMARTMETER_DATA"
         ]
       }
     },
     "/api/v2/addresses/{address_uuid}/smart-meters/{smart_meter_uuid}/energy/electricity": {
       "get": {
-        "description": "Get electricity readings from a smart meter with optional time range filtering",
+        "description": "- **Permission:** `READ_SMARTMETER_DATA`\n- **Roles:** `read_p1_user`, `extended_user`, `flex_management`, `read_user`\n\nGet electricity readings from a smart meter with optional time range filtering",
         "operationId": "SmartMetersController_getElectricityReadings_v2",
         "parameters": [
           {
@@ -2671,6 +3035,9 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "Forbidden — the caller's role lacks the required permission (`READ_SMARTMETER_DATA`)."
           }
         },
         "security": [
@@ -2681,12 +3048,15 @@
         "summary": "Get electricity readings for a smart meter",
         "tags": [
           "Smart Meters"
+        ],
+        "x-required-permissions": [
+          "READ_SMARTMETER_DATA"
         ]
       }
     },
     "/api/v2/addresses/{address_uuid}/smart-meters/{smart_meter_uuid}/energy/electricity/latest": {
       "get": {
-        "description": "Get the latest electricity reading from a smart meter. Returns a single reading, not a list.",
+        "description": "- **Permission:** `READ_SMARTMETER_DATA`\n- **Roles:** `read_p1_user`, `extended_user`, `flex_management`, `read_user`\n\nGet the latest electricity reading from a smart meter. Returns a single reading, not a list.",
         "operationId": "SmartMetersController_getLatestElectricityReading_v2",
         "parameters": [
           {
@@ -2720,6 +3090,9 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "Forbidden — the caller's role lacks the required permission (`READ_SMARTMETER_DATA`)."
           }
         },
         "security": [
@@ -2730,12 +3103,15 @@
         "summary": "Get the latest electricity reading for a smart meter",
         "tags": [
           "Smart Meters"
+        ],
+        "x-required-permissions": [
+          "READ_SMARTMETER_DATA"
         ]
       }
     },
     "/api/v2/addresses/{address_uuid}/smart-meters/{smart_meter_uuid}/energy/gas": {
       "get": {
-        "description": "Get gas readings from a smart meter with optional time range filtering",
+        "description": "- **Permission:** `READ_SMARTMETER_DATA`\n- **Roles:** `read_p1_user`, `extended_user`, `flex_management`, `read_user`\n\nGet gas readings from a smart meter with optional time range filtering",
         "operationId": "SmartMetersController_getGasReadings_v2",
         "parameters": [
           {
@@ -2819,6 +3195,9 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "Forbidden — the caller's role lacks the required permission (`READ_SMARTMETER_DATA`)."
           }
         },
         "security": [
@@ -2829,12 +3208,15 @@
         "summary": "Get gas readings for a smart meter",
         "tags": [
           "Smart Meters"
+        ],
+        "x-required-permissions": [
+          "READ_SMARTMETER_DATA"
         ]
       }
     },
     "/api/v2/addresses/{address_uuid}/smart-meters/{smart_meter_uuid}/energy/gas/latest": {
       "get": {
-        "description": "Get the latest gas reading from a smart meter. Returns a single reading, not a list.",
+        "description": "- **Permission:** `READ_SMARTMETER_DATA`\n- **Roles:** `read_p1_user`, `extended_user`, `flex_management`, `read_user`\n\nGet the latest gas reading from a smart meter. Returns a single reading, not a list.",
         "operationId": "SmartMetersController_getLatestGasReading_v2",
         "parameters": [
           {
@@ -2868,6 +3250,9 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "Forbidden — the caller's role lacks the required permission (`READ_SMARTMETER_DATA`)."
           }
         },
         "security": [
@@ -2878,12 +3263,15 @@
         "summary": "Get the latest gas reading for a smart meter",
         "tags": [
           "Smart Meters"
+        ],
+        "x-required-permissions": [
+          "READ_SMARTMETER_DATA"
         ]
       }
     },
     "/api/v2/addresses/{address_uuid}/smart-meters/{smart_meter_uuid}/interval/electricity": {
       "get": {
-        "description": "Get aggregated electricity intervals (delivered and returned) in Wh for a smart meter. Based on P1 data only.",
+        "description": "- **Permission:** `READ_SMARTMETER_DATA`\n- **Roles:** `read_p1_user`, `extended_user`, `flex_management`, `read_user`\n\nGet aggregated electricity intervals (delivered and returned) in Wh for a smart meter. Based on P1 data only. toDate is exclusive (request through 1 April for March). Pass optional timezone (IANA, e.g. Europe/Amsterdam) so daily/monthly buckets observe DST across a switch.",
         "operationId": "SmartMetersAggregationController_getElectricityIntervals_v2",
         "parameters": [
           {
@@ -2943,6 +3331,16 @@
               "example": "2026-01-01T00:00:00+01:00",
               "type": "string"
             }
+          },
+          {
+            "name": "timezone",
+            "required": false,
+            "in": "query",
+            "description": "IANA timezone for bucket alignment and response timestamps (e.g. Europe/Amsterdam).",
+            "schema": {
+              "example": "Europe/Amsterdam",
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -2959,6 +3357,9 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "Forbidden — the caller's role lacks the required permission (`READ_SMARTMETER_DATA`)."
           }
         },
         "security": [
@@ -2969,12 +3370,15 @@
         "summary": "Get electricity interval aggregation for a smart meter",
         "tags": [
           "Smart Meters"
+        ],
+        "x-required-permissions": [
+          "READ_SMARTMETER_DATA"
         ]
       }
     },
     "/api/v2/addresses/{address_uuid}/smart-meters/{smart_meter_uuid}/interval/gas": {
       "get": {
-        "description": "Get aggregated gas intervals (delivery only) in dm3 for a smart meter. Based on P1 data only.",
+        "description": "- **Permission:** `READ_SMARTMETER_DATA`\n- **Roles:** `read_p1_user`, `extended_user`, `flex_management`, `read_user`\n\nGet aggregated gas intervals (delivery only) in dm3 for a smart meter. Based on P1 data only. toDate is exclusive (request through 1 April for March). Pass optional timezone (IANA, e.g. Europe/Amsterdam) so daily/monthly buckets observe DST across a switch.",
         "operationId": "SmartMetersAggregationController_getGasIntervals_v2",
         "parameters": [
           {
@@ -3034,6 +3438,16 @@
               "example": "2026-01-01T00:00:00+01:00",
               "type": "string"
             }
+          },
+          {
+            "name": "timezone",
+            "required": false,
+            "in": "query",
+            "description": "IANA timezone for bucket alignment and response timestamps (e.g. Europe/Amsterdam).",
+            "schema": {
+              "example": "Europe/Amsterdam",
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -3050,6 +3464,9 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "Forbidden — the caller's role lacks the required permission (`READ_SMARTMETER_DATA`)."
           }
         },
         "security": [
@@ -3060,12 +3477,15 @@
         "summary": "Get gas interval aggregation for a smart meter",
         "tags": [
           "Smart Meters"
+        ],
+        "x-required-permissions": [
+          "READ_SMARTMETER_DATA"
         ]
       }
     },
     "/api/v2/addresses/{address_uuid}/smart-meters/{smart_meter_uuid}/delivery-forecast": {
       "get": {
-        "description": "Returns delivery (consumption) forecast intervals for the smart meter on the given local date in Europe/Amsterdam. All timestamps in the response use the Europe/Amsterdam offset (+01:00 or +02:00).",
+        "description": "- **Permission:** `READ_SMARTMETER_DATA`\n- **Roles:** `read_p1_user`, `extended_user`, `flex_management`, `read_user`\n\nReturns delivery (consumption) forecast intervals for the smart meter on the given local date in Europe/Amsterdam. All timestamps in the response use the Europe/Amsterdam offset (+01:00 or +02:00).",
         "operationId": "SmartMetersForecastController_getDeliveryForecastForSmartMeter_v2",
         "parameters": [
           {
@@ -3113,6 +3533,9 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "Forbidden — the caller's role lacks the required permission (`READ_SMARTMETER_DATA`)."
           }
         },
         "security": [
@@ -3123,12 +3546,15 @@
         "summary": "Get the delivery forecast for a date of a smart meter",
         "tags": [
           "Smart Meters"
+        ],
+        "x-required-permissions": [
+          "READ_SMARTMETER_DATA"
         ]
       }
     },
     "/api/v2/addresses/{address_uuid}/smart-meters/{smart_meter_uuid}/return-forecast": {
       "get": {
-        "description": "Returns return (feed-in) forecast intervals for the smart meter on the given local date in Europe/Amsterdam. All timestamps in the response use the Europe/Amsterdam offset (+01:00 or +02:00).",
+        "description": "- **Permission:** `READ_SMARTMETER_DATA`\n- **Roles:** `read_p1_user`, `extended_user`, `flex_management`, `read_user`\n\nReturns return (feed-in) forecast intervals for the smart meter on the given local date in Europe/Amsterdam. All timestamps in the response use the Europe/Amsterdam offset (+01:00 or +02:00).",
         "operationId": "SmartMetersForecastController_getReturnForecastForSmartMeter_v2",
         "parameters": [
           {
@@ -3176,6 +3602,9 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "Forbidden — the caller's role lacks the required permission (`READ_SMARTMETER_DATA`)."
           }
         },
         "security": [
@@ -3186,12 +3615,15 @@
         "summary": "Get the return forecast for a date of a smart meter",
         "tags": [
           "Smart Meters"
+        ],
+        "x-required-permissions": [
+          "READ_SMARTMETER_DATA"
         ]
       }
     },
     "/api/v2/smart-meters/electricity/ean": {
       "get": {
-        "description": "Looks up the smart meter associated with the given electricity EAN.",
+        "description": "- **Permission:** `READ_SMARTMETER_DATA`\n- **Roles:** `read_p1_user`, `extended_user`, `flex_management`, `read_user`\n\nLooks up the smart meter associated with the given electricity EAN.",
         "operationId": "SmartMetersEanController_findByElectricityEan_v2",
         "parameters": [
           {
@@ -3215,6 +3647,9 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "Forbidden — the caller's role lacks the required permission (`READ_SMARTMETER_DATA`)."
           }
         },
         "security": [
@@ -3225,12 +3660,15 @@
         "summary": "Find a smart meter by electricity EAN",
         "tags": [
           "Smart Meters"
+        ],
+        "x-required-permissions": [
+          "READ_SMARTMETER_DATA"
         ]
       }
     },
     "/api/v2/smart-meters/gas/ean": {
       "get": {
-        "description": "Looks up the smart meter associated with the given gas EAN.",
+        "description": "- **Permission:** `READ_SMARTMETER_DATA`\n- **Roles:** `read_p1_user`, `extended_user`, `flex_management`, `read_user`\n\nLooks up the smart meter associated with the given gas EAN.",
         "operationId": "SmartMetersEanController_findByGasEan_v2",
         "parameters": [
           {
@@ -3254,6 +3692,9 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "Forbidden — the caller's role lacks the required permission (`READ_SMARTMETER_DATA`)."
           }
         },
         "security": [
@@ -3264,12 +3705,15 @@
         "summary": "Find a smart meter by gas EAN",
         "tags": [
           "Smart Meters"
+        ],
+        "x-required-permissions": [
+          "READ_SMARTMETER_DATA"
         ]
       }
     },
     "/api/v2/addresses/{address_uuid}/hvacs": {
       "get": {
-        "description": "Returns a paginated list of HVAC devices linked to the given address.",
+        "description": "- **Permission:** `READ_HVAC_DATA`\n- **Roles:** `extended_user`, `flex_management`, `read_user`\n\nReturns a paginated list of HVAC devices linked to the given address.",
         "operationId": "HvacController_getHvacsForAddress_v2",
         "parameters": [
           {
@@ -3297,6 +3741,9 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "Forbidden — the caller's role lacks the required permission (`READ_HVAC_DATA`)."
           }
         },
         "security": [
@@ -3307,12 +3754,15 @@
         "summary": "Get all HVACs for an address",
         "tags": [
           "HVACs"
+        ],
+        "x-required-permissions": [
+          "READ_HVAC_DATA"
         ]
       }
     },
     "/api/v2/addresses/{address_uuid}/batteries": {
       "get": {
-        "description": "Returns a paginated list of batteries (e.g. home storage) linked to the given address.",
+        "description": "- **Permission:** `READ_BATTERY_DATA`\n- **Roles:** `extended_user`, `flex_management`, `read_user`\n\nReturns a paginated list of batteries (e.g. home storage) linked to the given address.",
         "operationId": "BatteryController_getBatteriesForAddress_v2",
         "parameters": [
           {
@@ -3340,6 +3790,9 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "Forbidden — the caller's role lacks the required permission (`READ_BATTERY_DATA`)."
           }
         },
         "security": [
@@ -3350,12 +3803,15 @@
         "summary": "Get all batteries for an address",
         "tags": [
           "Batteries"
+        ],
+        "x-required-permissions": [
+          "READ_BATTERY_DATA"
         ]
       }
     },
     "/api/v2/addresses/{address_uuid}/batteries/{battery_uuid}": {
       "get": {
-        "description": "Returns the details of a single battery linked to the given address.",
+        "description": "- **Permission:** `READ_BATTERY_DATA`\n- **Roles:** `extended_user`, `flex_management`, `read_user`\n\nReturns the details of a single battery linked to the given address.",
         "operationId": "BatteryController_getBattery_v2",
         "parameters": [
           {
@@ -3390,6 +3846,9 @@
               }
             }
           },
+          "403": {
+            "description": "Forbidden — the caller's role lacks the required permission (`READ_BATTERY_DATA`)."
+          },
           "404": {
             "description": "Battery not found"
           }
@@ -3402,12 +3861,15 @@
         "summary": "Get a battery",
         "tags": [
           "Batteries"
+        ],
+        "x-required-permissions": [
+          "READ_BATTERY_DATA"
         ]
       }
     },
     "/api/v2/addresses/{address_uuid}/batteries/{battery_uuid}/forecast/strategies": {
       "get": {
-        "description": "Returns the optimization strategies that can be requested when computing a battery forecast.",
+        "description": "- **Permission:** `READ_BATTERY_DATA`\n- **Roles:** `extended_user`, `flex_management`, `read_user`\n\nReturns the optimization strategies that can be requested when computing a battery forecast.",
         "operationId": "BatteryForecastController_listBatteryForecastStrategies_v2",
         "parameters": [
           {
@@ -3443,6 +3905,9 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "Forbidden — the caller's role lacks the required permission (`READ_BATTERY_DATA`)."
           }
         },
         "security": [
@@ -3453,12 +3918,15 @@
         "summary": "List available battery forecast strategies",
         "tags": [
           "Batteries"
+        ],
+        "x-required-permissions": [
+          "READ_BATTERY_DATA"
         ]
       }
     },
     "/api/v2/addresses/{address_uuid}/batteries/{battery_uuid}/forecast": {
       "get": {
-        "description": "Computes on-demand battery charge/discharge forecasts for the given time range [fromDate, toDate) using all supported strategies and EPEX day-ahead prices. Query dates may include a timezone offset; timestamps in the response use UTC (+00:00). Use POST to supply custom prices and optionally filter strategies. Requires battery charge state updated within the last 60 minutes.",
+        "description": "- **Permission:** `READ_BATTERY_DATA`\n- **Roles:** `extended_user`, `flex_management`, `read_user`\n\nComputes on-demand battery charge/discharge forecasts for the given time range [fromDate, toDate) using all supported strategies and EPEX day-ahead prices. Query dates may include a timezone offset; timestamps in the response use UTC (+00:00). Use POST to supply custom prices and optionally filter strategies. Requires battery charge state updated within the last 60 minutes.",
         "operationId": "BatteryForecastController_getBatteryForecast_v2",
         "parameters": [
           {
@@ -3516,6 +3984,9 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "Forbidden — the caller's role lacks the required permission (`READ_BATTERY_DATA`)."
           }
         },
         "security": [
@@ -3526,10 +3997,13 @@
         "summary": "Get the battery forecast for a time range",
         "tags": [
           "Batteries"
+        ],
+        "x-required-permissions": [
+          "READ_BATTERY_DATA"
         ]
       },
       "post": {
-        "description": "Computes on-demand battery charge/discharge forecasts for the given time range [fromDate, toDate). The request body is optional: supply custom electricity prices to override the defaults, or omit them to fall back to EPEX day-ahead prices (same as the GET endpoint). Optionally filter strategies in the request body; omit to compute all supported strategies. Query dates may include a timezone offset; timestamps in the response use UTC (+00:00). Requires battery charge state updated within the last 60 minutes.",
+        "description": "- **Permission:** `READ_BATTERY_DATA`\n- **Roles:** `extended_user`, `flex_management`, `read_user`\n\nComputes on-demand battery charge/discharge forecasts for the given time range [fromDate, toDate). The request body is optional: supply custom electricity prices to override the defaults, or omit them to fall back to EPEX day-ahead prices (same as the GET endpoint). Optionally filter strategies in the request body; omit to compute all supported strategies. Query dates may include a timezone offset; timestamps in the response use UTC (+00:00). Requires battery charge state updated within the last 60 minutes.",
         "operationId": "BatteryForecastController_computeBatteryForecastWithPrices_v2",
         "parameters": [
           {
@@ -3597,6 +4071,9 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "Forbidden — the caller's role lacks the required permission (`READ_BATTERY_DATA`)."
           }
         },
         "security": [
@@ -3607,12 +4084,15 @@
         "summary": "Compute battery forecast with optional custom electricity prices",
         "tags": [
           "Batteries"
+        ],
+        "x-required-permissions": [
+          "READ_BATTERY_DATA"
         ]
       }
     },
     "/api/v2/addresses/{address_uuid}/grid-connections": {
       "get": {
-        "description": "Returns a paginated list of grid connections (phase capacity, type) for the given address.",
+        "description": "- **Permission:** `READ_ADDRESS_INFORMATION`\n- **Roles:** `read_p1_user`, `extended_user`, `flex_dispatch`, `flex_management`, `read_user`\n\nReturns a paginated list of grid connections (phase capacity, type) for the given address.",
         "operationId": "GridConnectionController_getGridConnectionsForAddress_v2",
         "parameters": [
           {
@@ -3640,6 +4120,9 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "Forbidden — the caller's role lacks the required permission (`READ_ADDRESS_INFORMATION`)."
           }
         },
         "security": [
@@ -3650,17 +4133,528 @@
         "summary": "Get all grid connections for an address",
         "tags": [
           "Grid Connections"
+        ],
+        "x-required-permissions": [
+          "READ_ADDRESS_INFORMATION"
+        ]
+      }
+    },
+    "/api/v2/addresses": {
+      "post": {
+        "description": "- **Permission:** `ADDRESS_MANAGEMENT`\n- **Roles:** `extended_user`, `flex_management`\n\nRegisters a new address during customer onboarding. The address is filed under the calling account’s own realm — this is not something the request can name, and it cannot be changed afterwards. Appliances default to all-false and terms to not-accepted when omitted — acceptance is a legal record and is never inferred.\n\n**Retrying is not safe.** The UUID is generated by this service, so a request that fails after the write reached the address service has still created an address. Every error body carries that UUID as `details.addressUuid`: read it and `GET` the address to find out whether the write landed. Sending the request again instead creates a *second* address, and there is no endpoint that can find the first one by its details.",
+        "operationId": "AddressController_createAddress_v2",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateAddressDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The created address",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AddressDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid address details"
+          },
+          "403": {
+            "description": "The account has no realm assigned, or spans every realm and so has none to file the address under"
+          },
+          "502": {
+            "description": "The address service is unavailable or timed out. `error` is `SERVICE_UNAVAILABLE`, and `details.addressUuid` is the UUID of the address that may or may not have been created — see the note above."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Create an address",
+        "tags": [
+          "Addresses"
+        ],
+        "x-required-permissions": [
+          "ADDRESS_MANAGEMENT"
+        ]
+      }
+    },
+    "/api/v2/addresses/{address_uuid}": {
+      "get": {
+        "description": "- **Permission:** `ADDRESS_MANAGEMENT`\n- **Roles:** `extended_user`, `flex_management`\n\nReads one address by UUID. Addresses outside the calling account’s realm report 404 rather than 403 — a 403 would confirm the UUID exists to a caller who may not see it.",
+        "operationId": "AddressController_getAddress_v2",
+        "parameters": [
+          {
+            "name": "address_uuid",
+            "required": true,
+            "in": "path",
+            "description": "UUID of the address",
+            "schema": {
+              "example": "123e4567-e89b-12d3-a456-426614174000",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The address",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AddressDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden — the caller's role lacks the required permission (`ADDRESS_MANAGEMENT`)."
+          },
+          "404": {
+            "description": "Address not found"
+          },
+          "502": {
+            "description": "The address service is unavailable or timed out. `error` is `SERVICE_UNAVAILABLE`."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get an address",
+        "tags": [
+          "Addresses"
+        ],
+        "x-required-permissions": [
+          "ADDRESS_MANAGEMENT"
+        ]
+      },
+      "patch": {
+        "description": "- **Permission:** `ADDRESS_MANAGEMENT`\n- **Roles:** `extended_user`, `flex_management`\n\nPatches address details. Only the fields present in the body are changed, including within `location`, `appliances` and `terms` — send `{\"location\":{\"city\":\"Utrecht\"}}` and the street, postal code and house number are preserved. `realm` cannot be changed: it is a tenant boundary, and moving an address between tenants would take its devices, readings and access grants with it.",
+        "operationId": "AddressController_updateAddress_v2",
+        "parameters": [
+          {
+            "name": "address_uuid",
+            "required": true,
+            "in": "path",
+            "description": "UUID of the address",
+            "schema": {
+              "example": "123e4567-e89b-12d3-a456-426614174000",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateAddressDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The address as stored after the patch",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AddressDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid address details"
+          },
+          "403": {
+            "description": "Forbidden — the caller's role lacks the required permission (`ADDRESS_MANAGEMENT`)."
+          },
+          "404": {
+            "description": "Address not found"
+          },
+          "502": {
+            "description": "The address service is unavailable or timed out. `error` is `SERVICE_UNAVAILABLE`."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Modify an address",
+        "tags": [
+          "Addresses"
+        ],
+        "x-required-permissions": [
+          "ADDRESS_MANAGEMENT"
+        ]
+      }
+    },
+    "/api/v2/addresses/{address_uuid}/access": {
+      "get": {
+        "description": "- **Permission:** `ADDRESS_MANAGEMENT`\n- **Roles:** `extended_user`, `flex_management`\n\nLists which customers may reach this address, joined with their name and email. A grant whose customer is not yet in our directory is still returned, with those fields absent. Note that `role` is filtered by Ampere rather than upstream, so `meta.total` counts the grants on the address before the role filter is applied.",
+        "operationId": "AddressAccessController_listAccess_v2",
+        "parameters": [
+          {
+            "name": "address_uuid",
+            "required": true,
+            "in": "path",
+            "description": "UUID of the address",
+            "schema": {
+              "example": "123e4567-e89b-12d3-a456-426614174000",
+              "type": "string"
+            }
+          },
+          {
+            "name": "role",
+            "required": false,
+            "in": "query",
+            "description": "Only return grants at this access level. Filtered by Ampere — amber’s connection filter has no role field.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "admin",
+                "guest"
+              ]
+            }
+          },
+          {
+            "name": "isActive",
+            "required": false,
+            "in": "query",
+            "description": "Only return grants that are currently in effect (true) or only revoked ones (false). Omit for both.",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Max number of grants to return",
+            "schema": {
+              "minimum": 1,
+              "maximum": 1000,
+              "default": 100,
+              "type": "number"
+            }
+          },
+          {
+            "name": "offset",
+            "required": false,
+            "in": "query",
+            "description": "Number of grants to skip (offset)",
+            "schema": {
+              "minimum": 0,
+              "default": 0,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/PaginatedAddressAccessDtoResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden — the caller's role lacks the required permission (`ADDRESS_MANAGEMENT`)."
+          },
+          "404": {
+            "description": "Address not found"
+          },
+          "502": {
+            "description": "The address service is unavailable or timed out. `error` is `SERVICE_UNAVAILABLE`."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List access grants on an address",
+        "tags": [
+          "Addresses"
+        ],
+        "x-required-permissions": [
+          "ADDRESS_MANAGEMENT"
+        ]
+      },
+      "post": {
+        "description": "- **Permission:** `ADDRESS_MANAGEMENT`\n- **Roles:** `extended_user`, `flex_management`\n\nConnects an existing customer to this address at the given access level, naming them by the `sub` they were issued when registered with Chargee. The customer is looked up within your own realm, so a `sub` from another realm reports 404 rather than connecting. Repeating the request for a customer who already has access returns 409 rather than silently changing their role — use PATCH for that.",
+        "operationId": "AddressAccessController_grantAccess_v2",
+        "parameters": [
+          {
+            "name": "address_uuid",
+            "required": true,
+            "in": "path",
+            "description": "UUID of the address",
+            "schema": {
+              "example": "123e4567-e89b-12d3-a456-426614174000",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GrantAddressAccessDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The access grant",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AddressAccessDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden — the caller's role lacks the required permission (`ADDRESS_MANAGEMENT`)."
+          },
+          "404": {
+            "description": "Address not found, or no such customer in this realm"
+          },
+          "409": {
+            "description": "This customer already has access to this address (ADDRESS_ACCESS_ALREADY_EXISTS)"
+          },
+          "502": {
+            "description": "The address service is unavailable or timed out. `error` is `SERVICE_UNAVAILABLE`."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Grant a customer access to an address",
+        "tags": [
+          "Addresses"
+        ],
+        "x-required-permissions": [
+          "ADDRESS_MANAGEMENT"
+        ]
+      }
+    },
+    "/api/v2/addresses/{address_uuid}/access/{sub}": {
+      "patch": {
+        "description": "- **Permission:** `ADDRESS_MANAGEMENT`\n- **Roles:** `extended_user`, `flex_management`\n\nChanges the access level of a customer who already has access. A customer with no current access reports 404 rather than being granted one.",
+        "operationId": "AddressAccessController_updateAccess_v2",
+        "parameters": [
+          {
+            "name": "address_uuid",
+            "required": true,
+            "in": "path",
+            "description": "UUID of the address",
+            "schema": {
+              "example": "123e4567-e89b-12d3-a456-426614174000",
+              "type": "string"
+            }
+          },
+          {
+            "name": "sub",
+            "required": true,
+            "in": "path",
+            "description": "The customer's Chargee `sub`, as issued when they were registered. URL-encode it: a federated customer's sub can contain `/`, which would otherwise split the path.",
+            "schema": {
+              "example": "4f1c2e8a-9b3d-4a7e-8c21-5d6f7a8b9c0d",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateAddressAccessDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The updated access grant",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AddressAccessDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden — the caller's role lacks the required permission (`ADDRESS_MANAGEMENT`)."
+          },
+          "404": {
+            "description": "Address not found, no such customer in this realm, or the customer has no access to change"
+          },
+          "502": {
+            "description": "The address service is unavailable or timed out. `error` is `SERVICE_UNAVAILABLE`."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Change a customer's access level",
+        "tags": [
+          "Addresses"
+        ],
+        "x-required-permissions": [
+          "ADDRESS_MANAGEMENT"
+        ]
+      },
+      "delete": {
+        "description": "- **Permission:** `ADDRESS_MANAGEMENT`\n- **Roles:** `extended_user`, `flex_management`\n\nEnds a customer’s access. The grant is closed rather than deleted, so the access history stays queryable — the revoked grant is returned with its `disconnectedAt` set. Revoking access that is not currently held reports 404.",
+        "operationId": "AddressAccessController_revokeAccess_v2",
+        "parameters": [
+          {
+            "name": "address_uuid",
+            "required": true,
+            "in": "path",
+            "description": "UUID of the address",
+            "schema": {
+              "example": "123e4567-e89b-12d3-a456-426614174000",
+              "type": "string"
+            }
+          },
+          {
+            "name": "sub",
+            "required": true,
+            "in": "path",
+            "description": "The customer's Chargee `sub`, as issued when they were registered. URL-encode it: a federated customer's sub can contain `/`, which would otherwise split the path.",
+            "schema": {
+              "example": "4f1c2e8a-9b3d-4a7e-8c21-5d6f7a8b9c0d",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The revoked access grant",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AddressAccessDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden — the caller's role lacks the required permission (`ADDRESS_MANAGEMENT`)."
+          },
+          "404": {
+            "description": "Address not found, no such customer in this realm, or the customer had no access to revoke"
+          },
+          "502": {
+            "description": "The address service is unavailable or timed out. `error` is `SERVICE_UNAVAILABLE`."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Revoke a customer's access to an address",
+        "tags": [
+          "Addresses"
+        ],
+        "x-required-permissions": [
+          "ADDRESS_MANAGEMENT"
         ]
       }
     }
   },
   "info": {
-    "title": "Chargee Ampere",
-    "description": "API v2",
-    "version": "2.0.0",
+    "title": "Ampere API",
+    "description": "API v2\n<details>\n<summary><strong>Roles &amp; permissions</strong></summary>\n\nWhich permissions each role grants. Each endpoint names the permission it requires and the roles that hold it.\n\n| Permission | read_p1_user | extended_user | flex_dispatch | flex_management | read_user |\n|---|:-:|:-:|:-:|:-:|:-:|\n| `READ_GROUPS` | ✓ | ✓ | ✓ | ✓ | ✓ |\n| `READ_ADDRESS_INFORMATION` | ✓ | ✓ | ✓ | ✓ | ✓ |\n| `READ_SMARTMETER_DATA` | ✓ | ✓ | · | ✓ | ✓ |\n| `READ_ENERGY_DATA` | ✓ | ✓ | · | ✓ | ✓ |\n| `READ_SOLAR_DATA` | · | ✓ | · | ✓ | ✓ |\n| `READ_CHARGER_DATA` | · | ✓ | · | ✓ | ✓ |\n| `READ_VEHICLE_DATA` | · | ✓ | · | ✓ | ✓ |\n| `READ_BATTERY_DATA` | · | ✓ | · | ✓ | ✓ |\n| `READ_HVAC_DATA` | · | ✓ | · | ✓ | ✓ |\n| `READ_SPARKY_DATA` | ✓ | ✓ | · | ✓ | ✓ |\n| `READ_FLINT_DATA` | ✓ | ✓ | · | ✓ | ✓ |\n| `READ_GROUP_FLEX_DATA` | ✓ | ✓ | ✓ | ✓ | ✓ |\n| `STEER_SOLAR_SCHEDULE` | · | ✓ | ✓ | · | · |\n| `STEER_GROUP_BASED_FLEX` | ✓ | ✓ | ✓ | · | ✓ |\n| `DYNAMIC_GROUP_MANAGEMENT` | · | ✓ | · | ✓ | · |\n| `ADDRESS_MANAGEMENT` | · | ✓ | · | ✓ | · |\n\nYour own role is returned in the `role` field of `GET /api/v2/auth/me`. Roles and group\nassignments are managed by Chargee — contact us if you need a different one.\n\n</details>",
+    "version": "2.5.0",
     "contact": {}
   },
-  "tags": [],
+  "tags": [
+    {
+      "name": "Auth",
+      "description": "Obtain and refresh access tokens, and inspect the role of the calling integrator."
+    },
+    {
+      "name": "Addresses",
+      "description": "Addresses, and which customers may reach them. The root resource most other sections hang off."
+    },
+    {
+      "name": "Groups",
+      "description": "Groups of addresses, their membership, and group-level flex aggregation and scheduling."
+    },
+    {
+      "name": "Grid Connections",
+      "description": "Grid connection details for an address, including per-phase capacity."
+    },
+    {
+      "name": "Smart Meters",
+      "description": "Smart meter registrations, electricity and gas readings, intervals, and delivery/return forecasts."
+    },
+    {
+      "name": "Energy",
+      "description": "Aggregated P4 electricity and gas readings for an address at 15-minute, daily, and monthly resolution."
+    },
+    {
+      "name": "Solar Inverters",
+      "description": "Solar inverters, production readings and forecasts, and curtailment and flex schedules."
+    },
+    {
+      "name": "Chargers",
+      "description": "EV chargers connected to an address and their energy consumption."
+    },
+    {
+      "name": "Vehicles",
+      "description": "Electric vehicles connected to an address and their charge state."
+    },
+    {
+      "name": "Batteries",
+      "description": "Home batteries, their charge state, and forecast strategies."
+    },
+    {
+      "name": "HVACs",
+      "description": "Heating and cooling units connected to an address and their temperature state."
+    },
+    {
+      "name": "Sparky",
+      "description": "Readings and metadata for Chargee Sparky devices, addressed by serial number."
+    },
+    {
+      "name": "Flint",
+      "description": "Metadata for Chargee Flint devices, addressed by serial number."
+    }
+  ],
   "servers": [],
   "components": {
     "securitySchemes": {
@@ -3697,13 +4691,16 @@
           "role": {
             "type": "string",
             "enum": [
-              "user",
               "admin",
-              "extendeduser"
+              "read_p1_user",
+              "extended_user",
+              "flex_dispatch",
+              "flex_management",
+              "support",
+              "read_user"
             ],
-            "default": "user",
-            "example": "user",
-            "description": "The role of the user"
+            "example": "flex_management",
+            "description": "The role of the user. `admin` and `support` are internal Chargee roles and are not assigned to integrators."
           },
           "email": {
             "type": "string",
@@ -3790,13 +4787,16 @@
           "role": {
             "type": "string",
             "enum": [
-              "user",
               "admin",
-              "extendeduser"
+              "read_p1_user",
+              "extended_user",
+              "flex_dispatch",
+              "flex_management",
+              "support",
+              "read_user"
             ],
-            "default": "user",
-            "example": "user",
-            "description": "The role of the user"
+            "example": "flex_management",
+            "description": "The role of the user. `admin` and `support` are internal Chargee roles and are not assigned to integrators."
           },
           "email": {
             "type": "string",
@@ -3863,24 +4863,6 @@
           }
         }
       },
-      "PaginatedResponse": {
-        "type": "object",
-        "properties": {
-          "meta": {
-            "type": "object"
-          },
-          "results": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          }
-        },
-        "required": [
-          "meta",
-          "results"
-        ]
-      },
       "UserGroupDto": {
         "type": "object",
         "properties": {
@@ -3899,14 +4881,15 @@
             "description": "The display name of the group",
             "example": "Production East Region"
           },
-          "groupKind": {
-            "type": "string",
-            "description": "Classification of the group",
-            "enum": [
-              "PARTNER",
-              "CURTAILMENT_POOL"
-            ],
-            "example": "PARTNER"
+          "steerable": {
+            "type": "boolean",
+            "description": "Whether flex schedules can be sent for this group. At most one steerable group may be active per address.",
+            "example": false
+          },
+          "aggregatable": {
+            "type": "boolean",
+            "description": "Whether flex, aggregation, and latest readings are reachable for this group. Those readings use a separate MQTT topic and ingestion path.",
+            "example": false
           },
           "createdAt": {
             "type": "string",
@@ -3956,7 +4939,8 @@
           "uuid",
           "key",
           "name",
-          "groupKind",
+          "steerable",
+          "aggregatable",
           "createdAt",
           "updatedAt",
           "deletedAt",
@@ -4024,12 +5008,79 @@
             "description": "The box code of the sparky",
             "example": "1234567890",
             "nullable": true
+          },
+          "connectedAt": {
+            "type": "string",
+            "format": "date-time",
+            "externalDocs": {
+              "description": "ISO 8601",
+              "url": "https://www.rfc-editor.org/rfc/rfc3339#section-5.6"
+            },
+            "example": "2026-03-15T10:00:00.000+00:00",
+            "description": "When this sparky connected to the address."
+          },
+          "disconnectedAt": {
+            "type": "string",
+            "format": "date-time",
+            "externalDocs": {
+              "description": "ISO 8601",
+              "url": "https://www.rfc-editor.org/rfc/rfc3339#section-5.6"
+            },
+            "example": "2026-03-15T10:00:00.000+00:00",
+            "description": "When this sparky disconnected from the address, if it has.",
+            "nullable": true
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "externalDocs": {
+              "description": "ISO 8601",
+              "url": "https://www.rfc-editor.org/rfc/rfc3339#section-5.6"
+            },
+            "example": "2026-03-15T10:00:00.000+00:00",
+            "description": "When this sparky-address connection was last updated.",
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "externalDocs": {
+              "description": "ISO 8601",
+              "url": "https://www.rfc-editor.org/rfc/rfc3339#section-5.6"
+            },
+            "example": "2026-03-15T10:00:00.000+00:00",
+            "description": "When this sparky-address connection was created."
           }
         },
         "required": [
           "uuid",
           "serialNumber",
-          "boxCode"
+          "boxCode",
+          "connectedAt",
+          "disconnectedAt",
+          "updatedAt",
+          "createdAt"
+        ]
+      },
+      "GroupSmartMeterDto": {
+        "type": "object",
+        "properties": {
+          "identifier": {
+            "type": "string",
+            "description": "The UUID of the smart meter",
+            "example": "550e8400-e29b-41d4-a716-446655440000"
+          },
+          "lastSentAt": {
+            "type": "string",
+            "description": "When this smart meter last reported data on its live P1 stream (null if it has never reported).",
+            "format": "date-time",
+            "example": "2026-09-30T10:00:00.000+00:00",
+            "nullable": true
+          }
+        },
+        "required": [
+          "identifier",
+          "lastSentAt"
         ]
       },
       "GroupFlintDto": {
@@ -4069,6 +5120,16 @@
               }
             ]
           },
+          "smartMeter": {
+            "description": "The smart meter associated with the address",
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/GroupSmartMeterDto"
+              }
+            ]
+          },
           "flint": {
             "description": "The flint associated with the address",
             "nullable": true,
@@ -4096,6 +5157,7 @@
         "required": [
           "uuid",
           "sparky",
+          "smartMeter",
           "flint",
           "createdAt",
           "updatedAt"
@@ -4111,6 +5173,66 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/GroupAddressDto"
+            }
+          }
+        },
+        "required": [
+          "meta",
+          "results"
+        ]
+      },
+      "GroupSolarInverterDto": {
+        "type": "object",
+        "properties": {
+          "addressUuid": {
+            "type": "string",
+            "description": "The UUID of the address the inverter belongs to",
+            "example": "123e4567-e89b-12d3-a456-426614174001"
+          },
+          "inverterUuid": {
+            "type": "string",
+            "description": "The UUID of the solar inverter",
+            "example": "d16163a7-1714-424f-b5a4-62346846df3b"
+          },
+          "brand": {
+            "type": "string",
+            "description": "Human-readable brand name as provided by the vendor",
+            "example": "SolarEdge",
+            "nullable": true
+          },
+          "connectionType": {
+            "type": "string",
+            "description": "Whether the inverter is read through a cloud vendor integration (e.g. Enode) or a local gateway (Sparky/Flint)",
+            "enum": [
+              "local",
+              "cloud"
+            ],
+            "example": "local"
+          },
+          "lastDataAt": {
+            "type": "string",
+            "description": "Timestamp of the most recent production reading for this inverter",
+            "format": "date-time",
+            "example": "2026-01-01T00:00:00.000+00:00",
+            "nullable": true
+          }
+        },
+        "required": [
+          "addressUuid",
+          "inverterUuid",
+          "connectionType"
+        ]
+      },
+      "PaginatedGroupSolarInverterDtoResponse": {
+        "type": "object",
+        "properties": {
+          "meta": {
+            "$ref": "#/components/schemas/PaginatedMeta"
+          },
+          "results": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GroupSolarInverterDto"
             }
           }
         },
@@ -4244,40 +5366,33 @@
           "results"
         ]
       },
-      "DateTime": {
-        "type": "object",
-        "properties": {}
-      },
       "CreateGroupFlexScheduleDto": {
         "type": "object",
         "properties": {
           "groupGridTargetKw": {
-            "type": "integer",
+            "type": "number",
             "description": "Group grid target in kilowatts. Mutually exclusive with addressGridTargetW and solarInverterCapacityPercentage.",
             "example": 100,
             "nullable": true
           },
           "addressGridTargetW": {
-            "type": "integer",
+            "type": "number",
             "description": "Address-level grid target in watts. Mutually exclusive with groupGridTargetKw and solarInverterCapacityPercentage.",
             "example": 5000,
             "nullable": true
           },
           "solarInverterCapacityPercentage": {
-            "type": "integer",
+            "type": "number",
             "description": "Solar inverter capacity percentage (0 to 100).",
             "example": 100,
             "minimum": 0,
             "maximum": 100
           },
           "time": {
+            "type": "string",
+            "format": "date-time",
             "description": "Schedule execution time (ISO 8601).",
-            "example": "2026-03-24T13:59:49.050+00:00",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/DateTime"
-              }
-            ]
+            "example": "2026-03-24T13:59:49.050+00:00"
           }
         },
         "required": [
@@ -4293,7 +5408,7 @@
             "example": "d16163a7-1714-424f-b5a4-62346846df3b"
           },
           "groupGridTargetKw": {
-            "type": "integer",
+            "type": "number",
             "description": "Group grid target in kilowatts. Null means solar inverters operate at 100% (no limitation).",
             "example": 100,
             "nullable": true
@@ -4310,38 +5425,29 @@
             "nullable": true
           },
           "time": {
+            "type": "string",
+            "format": "date-time",
             "description": "Schedule execution time (ISO 8601)",
-            "example": "2026-03-24T13:59:49.050+00:00",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/DateTime"
-              }
-            ]
+            "example": "2026-03-24T13:59:49.050+00:00"
           },
           "createdAt": {
+            "type": "string",
+            "format": "date-time",
             "description": "Schedule creation time (ISO 8601)",
-            "example": "2026-03-24T13:59:49.050+00:00",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/DateTime"
-              }
-            ]
+            "example": "2026-03-24T13:59:49.050+00:00"
           },
           "updatedAt": {
+            "type": "string",
+            "format": "date-time",
             "description": "Schedule update time (ISO 8601)",
-            "example": "2026-03-24T13:59:49.050+00:00",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/DateTime"
-              }
-            ]
+            "example": "2026-03-24T13:59:49.050+00:00"
           },
           "deletedAt": {
             "type": "string",
+            "format": "date-time",
             "description": "Schedule deletion time (ISO 8601)",
             "example": "2026-03-24T13:59:49.050+00:00",
-            "nullable": true,
-            "format": "date-time"
+            "nullable": true
           }
         },
         "required": [
@@ -4855,13 +5961,10 @@
         "type": "object",
         "properties": {
           "time": {
+            "type": "string",
+            "format": "date-time",
             "description": "ISO 8601 time of the 15-minute interval start",
-            "example": "2026-01-01T00:00:00+01:00",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/DateTime"
-              }
-            ]
+            "example": "2026-01-01T00:00:00+01:00"
           },
           "meterNumber": {
             "type": "string",
@@ -4890,13 +5993,10 @@
         "type": "object",
         "properties": {
           "date": {
+            "type": "string",
+            "format": "date-time",
             "description": "ISO 8601 date representing the day",
-            "example": "2026-01-01",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/DateTime"
-              }
-            ]
+            "example": "2026-01-01T00:00:00.000+01:00"
           },
           "meterNumber": {
             "type": "string",
@@ -4937,13 +6037,10 @@
         "type": "object",
         "properties": {
           "date": {
+            "type": "string",
+            "format": "date-time",
             "description": "ISO 8601 date representing the month (first day of month)",
-            "example": "2026-01-01",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/DateTime"
-              }
-            ]
+            "example": "2026-01-01T00:00:00.000+01:00"
           },
           "meterNumber": {
             "type": "string",
@@ -4984,13 +6081,10 @@
         "type": "object",
         "properties": {
           "time": {
+            "type": "string",
+            "format": "date-time",
             "description": "ISO 8601 time of the 15-minute interval start",
-            "example": "2026-01-01T00:00:00+01:00",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/DateTime"
-              }
-            ]
+            "example": "2026-01-01T00:00:00+01:00"
           },
           "meterNumber": {
             "type": "string",
@@ -5013,13 +6107,10 @@
         "type": "object",
         "properties": {
           "date": {
+            "type": "string",
+            "format": "date-time",
             "description": "ISO 8601 date representing the day",
-            "example": "2026-01-01",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/DateTime"
-              }
-            ]
+            "example": "2026-01-01T00:00:00.000+01:00"
           },
           "meterNumber": {
             "type": "string",
@@ -5042,13 +6133,10 @@
         "type": "object",
         "properties": {
           "date": {
+            "type": "string",
+            "format": "date-time",
             "description": "ISO 8601 date representing the month (first day of month)",
-            "example": "2026-01-01",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/DateTime"
-              }
-            ]
+            "example": "2026-01-01T00:00:00.000+01:00"
           },
           "meterNumber": {
             "type": "string",
@@ -5170,43 +6258,43 @@
             "nullable": true
           },
           "isFullyCharged": {
-            "type": "string",
-            "example": "false",
+            "type": "boolean",
+            "example": false,
             "description": "Indicates if the vehicle is currently fully charged"
           },
           "isPluggedIn": {
-            "type": "string",
-            "example": "false",
+            "type": "boolean",
+            "example": false,
             "description": "Indicates if the vehicle is plugged in"
           },
           "isCharging": {
-            "type": "string",
-            "example": "false",
+            "type": "boolean",
+            "example": false,
             "description": "Indicates if the vehicle is charging"
           },
           "batteryLevel": {
-            "type": "string",
-            "example": "60",
+            "type": "number",
+            "example": 60,
             "description": "The current battery level of the vehicle in percentage"
           },
           "range": {
-            "type": "string",
-            "example": "250",
+            "type": "number",
+            "example": 250,
             "description": "The current range of the vehicle in kilometers"
           },
           "batteryCapacity": {
-            "type": "string",
-            "example": "95",
+            "type": "number",
+            "example": 95,
             "description": "The total battery capacity of the vehicle in kilowatt-hours"
           },
           "chargeLimit": {
-            "type": "string",
-            "example": "80",
+            "type": "number",
+            "example": 80,
             "description": "The charge limit of the vehicle in percentage"
           },
           "maxCurrent": {
-            "type": "string",
-            "example": "13",
+            "type": "number",
+            "example": 13,
             "description": "The maximum current the vehicle can draw from the charger in amperes"
           },
           "powerDeliveryState": {
@@ -5327,23 +6415,23 @@
             "nullable": true
           },
           "isPluggedIn": {
-            "type": "string",
-            "example": "false",
+            "type": "boolean",
+            "example": false,
             "description": "Indicates if the charger is plugged in"
           },
           "isCharging": {
-            "type": "string",
-            "example": "false",
+            "type": "boolean",
+            "example": false,
             "description": "Indicates if the charger is charging"
           },
           "chargeRate": {
-            "type": "string",
-            "example": "11",
+            "type": "number",
+            "example": 11,
             "description": "The charge rate the charger can draw from the net in amperes"
           },
           "maxCurrent": {
-            "type": "string",
-            "example": "13",
+            "type": "number",
+            "example": 13,
             "description": "The maximum current the charger can draw from the net in amperes"
           },
           "powerDeliveryState": {
@@ -5459,13 +6547,58 @@
           "results"
         ]
       },
+      "PhaseCurrentDto": {
+        "type": "object",
+        "properties": {
+          "phaseOne": {
+            "type": "number",
+            "description": "Phase one current in amperes",
+            "example": 10
+          },
+          "phaseTwo": {
+            "type": "number",
+            "description": "Phase two current in amperes",
+            "example": 10
+          },
+          "phaseThree": {
+            "type": "number",
+            "description": "Phase three current in amperes",
+            "example": 10
+          },
+          "total": {
+            "type": "number",
+            "description": "Total current across all phases in amperes",
+            "example": 30
+          }
+        }
+      },
+      "PhaseVoltageDto": {
+        "type": "object",
+        "properties": {
+          "phaseOne": {
+            "type": "number",
+            "description": "Phase one voltage in volts",
+            "example": 230
+          },
+          "phaseTwo": {
+            "type": "number",
+            "description": "Phase two voltage in volts",
+            "example": 230
+          },
+          "phaseThree": {
+            "type": "number",
+            "description": "Phase three voltage in volts",
+            "example": 230
+          }
+        }
+      },
       "ChargerProductionReadingDto": {
         "type": "object",
         "properties": {
           "time": {
             "type": "string",
             "format": "date-time",
-            "description": "Europe/Amsterdam timestamp of the reading (+01:00 or +02:00 when queried with a local offset)",
+            "description": "Timestamp of the reading in UTC with an explicit +00:00 offset (UtcDateTimeInterceptor)",
             "example": "2026-06-22T14:30:00.000+00:00"
           },
           "power": {
@@ -5479,22 +6612,20 @@
             "example": 1000
           },
           "current": {
-            "type": "object",
             "description": "Phase currents in amperes (if available)",
-            "example": {
-              "phaseOne": 10,
-              "phaseTwo": 10,
-              "phaseThree": 10
-            }
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PhaseCurrentDto"
+              }
+            ]
           },
           "voltage": {
-            "type": "object",
             "description": "Phase voltages in volts (if available)",
-            "example": {
-              "phaseOne": 230,
-              "phaseTwo": 230,
-              "phaseThree": 230
-            }
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PhaseVoltageDto"
+              }
+            ]
           }
         },
         "required": [
@@ -5633,6 +6764,13 @@
             "description": "Updated at timestamp",
             "example": "2026-01-01T00:00:00.000+00:00",
             "nullable": true
+          },
+          "disconnectedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the solar inverter was disconnected from the address. Null when still connected.",
+            "example": "2026-01-01T00:00:00.000+00:00",
+            "nullable": true
           }
         },
         "required": [
@@ -5680,22 +6818,20 @@
             "example": 1000
           },
           "current": {
-            "type": "object",
             "description": "Phase currents in amperes (if available)",
-            "example": {
-              "phaseOne": 10,
-              "phaseTwo": 10,
-              "phaseThree": 10
-            }
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PhaseCurrentDto"
+              }
+            ]
           },
           "voltage": {
-            "type": "object",
             "description": "Phase voltages in volts (if available)",
-            "example": {
-              "phaseOne": 230,
-              "phaseTwo": 230,
-              "phaseThree": 230
-            }
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PhaseVoltageDto"
+              }
+            ]
           }
         },
         "required": [
@@ -5725,7 +6861,7 @@
         "type": "object",
         "properties": {
           "powerlimit": {
-            "type": "integer",
+            "type": "number",
             "description": "Power limit percentage (0-100). Mutually exclusive with zeroExport",
             "example": 100
           },
@@ -5735,13 +6871,10 @@
             "example": false
           },
           "time": {
+            "type": "string",
+            "format": "date-time",
             "description": "Schedule execution time (ISO 8601)",
-            "example": "2026-01-01T00:00:00.000+00:00",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/DateTime"
-              }
-            ]
+            "example": "2026-01-01T00:00:00.000+00:00"
           }
         },
         "required": [
@@ -5756,7 +6889,7 @@
             "example": "d16163a7-1714-424f-b5a4-62346846df3b"
           },
           "powerlimit": {
-            "type": "integer",
+            "type": "number",
             "example": 100,
             "nullable": true
           },
@@ -5765,12 +6898,9 @@
             "example": false
           },
           "time": {
-            "example": "2026-01-01T00:00:00.000+00:00",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/DateTime"
-              }
-            ]
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-01-01T00:00:00.000+00:00"
           }
         },
         "required": [
@@ -5811,7 +6941,7 @@
             "example": "123e4567-e89b-12d3-a456-426614174000"
           },
           "groupGridTargetKw": {
-            "type": "integer",
+            "type": "number",
             "description": "Group grid target in kilowatts. Null means solar inverters operate at 100% (no limitation).",
             "example": 100,
             "nullable": true
@@ -5828,36 +6958,30 @@
             "nullable": true
           },
           "time": {
+            "type": "string",
+            "format": "date-time",
             "description": "Schedule execution time (ISO 8601)",
-            "example": "2026-03-24T13:59:49.050+00:00",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/DateTime"
-              }
-            ]
+            "example": "2026-03-24T13:59:49.050+00:00"
           },
           "createdAt": {
+            "type": "string",
+            "format": "date-time",
             "description": "Schedule creation time (ISO 8601)",
-            "example": "2026-03-24T13:59:49.050+00:00",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/DateTime"
-              }
-            ]
+            "example": "2026-03-24T13:59:49.050+00:00"
           },
           "updatedAt": {
             "type": "string",
+            "format": "date-time",
             "description": "Schedule update time (ISO 8601)",
             "example": "2026-03-24T13:59:49.050+00:00",
-            "nullable": true,
-            "format": "date-time"
+            "nullable": true
           },
           "deletedAt": {
             "type": "string",
+            "format": "date-time",
             "description": "Schedule deletion time (ISO 8601)",
             "example": "2026-03-24T13:59:49.050+00:00",
-            "nullable": true,
-            "format": "date-time"
+            "nullable": true
           }
         },
         "required": [
@@ -5896,7 +7020,7 @@
             "description": "Europe/Amsterdam timestamp of the interval (+01:00 or +02:00)"
           },
           "whSum": {
-            "type": "integer",
+            "type": "number",
             "example": 1000,
             "description": "The Wh sum of the interval in Wh",
             "nullable": true
@@ -6008,8 +7132,8 @@
         "properties": {
           "time": {
             "type": "string",
-            "example": "2026-01-01T12:00:00.000Z",
-            "description": "UTC time of result"
+            "example": "2026-01-01T12:00:00.000+01:00",
+            "description": "Bucket start time in the resolved timezone (IANA timezone query param, or the fromDate offset when omitted)"
           },
           "production": {
             "type": "number",
@@ -6225,13 +7349,10 @@
         "type": "object",
         "properties": {
           "time": {
+            "type": "string",
+            "format": "date-time",
             "description": "Timestamp of the reading",
-            "example": "2026-01-01T00:00:00.000+00:00",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/DateTime"
-              }
-            ]
+            "example": "2026-01-01T00:00:00.000+00:00"
           },
           "activePower": {
             "description": "Active power measurements",
@@ -6296,13 +7417,10 @@
         "type": "object",
         "properties": {
           "time": {
+            "type": "string",
+            "format": "date-time",
             "description": "Timestamp of the reading",
-            "example": "2026-01-01T00:00:00.000Z",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/DateTime"
-              }
-            ]
+            "example": "2026-01-01T00:00:00.000Z"
           },
           "p1Version": {
             "type": "string",
@@ -6311,7 +7429,8 @@
           },
           "delivery": {
             "type": "number",
-            "description": "Gas delivery in dm³",
+            "description": "Gas delivery in dm³, or null when unknown (smart meter offline or just reconnected)",
+            "nullable": true,
             "example": 1234.56
           }
         },
@@ -6344,8 +7463,8 @@
         "properties": {
           "time": {
             "type": "string",
-            "example": "2026-01-01T12:00:00.000Z",
-            "description": "UTC time of result"
+            "example": "2026-01-01T12:00:00.000+01:00",
+            "description": "Bucket start time in the resolved timezone (IANA timezone query param, or the fromDate offset when omitted)"
           },
           "delivery": {
             "type": "number",
@@ -6387,8 +7506,8 @@
         "properties": {
           "time": {
             "type": "string",
-            "example": "2026-01-01T12:00:00.000Z",
-            "description": "UTC time of result"
+            "example": "2026-01-01T12:00:00.000+01:00",
+            "description": "Bucket start time in the resolved timezone (IANA timezone query param, or the fromDate offset when omitted)"
           },
           "delivery": {
             "type": "number",
@@ -6429,7 +7548,7 @@
             "description": "Europe/Amsterdam timestamp of the interval (ISO 8601 with +01:00 or +02:00 offset)"
           },
           "whSum": {
-            "type": "integer",
+            "type": "number",
             "example": 1000,
             "description": "The Wh sum of the interval in Wh",
             "nullable": true
@@ -6547,7 +7666,7 @@
             "description": "Europe/Amsterdam timestamp of the interval (ISO 8601 with +01:00 or +02:00 offset)"
           },
           "whSum": {
-            "type": "integer",
+            "type": "number",
             "example": 1000,
             "description": "The Wh sum of the interval in Wh",
             "nullable": true
@@ -6666,13 +7785,13 @@
             "nullable": true
           },
           "currentTemperature": {
-            "type": "string",
-            "example": "11",
+            "type": "number",
+            "example": 11,
             "description": "The current temperature from the hvac in celsius"
           },
           "isActive": {
-            "type": "string",
-            "example": "false",
+            "type": "boolean",
+            "example": false,
             "description": "Indicates if the hvac is active"
           }
         },
@@ -7218,6 +8337,519 @@
         "required": [
           "meta",
           "results"
+        ]
+      },
+      "CreateAddressLocationDto": {
+        "type": "object",
+        "properties": {
+          "postalCode": {
+            "type": "string",
+            "description": "Postal code",
+            "example": "1012 AB"
+          },
+          "houseNumber": {
+            "type": "string",
+            "description": "House number",
+            "example": "42"
+          },
+          "houseNumberAdd": {
+            "type": "string",
+            "description": "House number addition, if any",
+            "example": "B"
+          },
+          "street": {
+            "type": "string",
+            "description": "Street name",
+            "example": "Dam"
+          },
+          "city": {
+            "type": "string",
+            "description": "City",
+            "example": "Amsterdam"
+          },
+          "country": {
+            "type": "string",
+            "description": "ISO 3166-1 alpha-2 country code. Defaults to NL when omitted.",
+            "example": "NL"
+          }
+        },
+        "required": [
+          "postalCode",
+          "houseNumber",
+          "street",
+          "city"
+        ]
+      },
+      "CreateAddressAppliancesDto": {
+        "type": "object",
+        "properties": {
+          "hasSolar": {
+            "type": "boolean",
+            "description": "Address has solar panels",
+            "default": false
+          },
+          "hasElectricVehicle": {
+            "type": "boolean",
+            "description": "Address has an electric vehicle",
+            "default": false
+          },
+          "hasHeatPump": {
+            "type": "boolean",
+            "description": "Address has a heat pump",
+            "default": false
+          },
+          "hasHomeBattery": {
+            "type": "boolean",
+            "description": "Address has a home battery",
+            "default": false
+          }
+        }
+      },
+      "CreateAddressTermsDto": {
+        "type": "object",
+        "properties": {
+          "accepted": {
+            "type": "boolean",
+            "description": "Whether the customer has accepted the terms. Defaults to false — acceptance is a legal record, so it is never inferred.",
+            "default": false
+          },
+          "docVersion": {
+            "type": "string",
+            "description": "Version of the terms document that was accepted",
+            "example": "2026-01"
+          }
+        }
+      },
+      "CreateAddressDto": {
+        "type": "object",
+        "properties": {
+          "location": {
+            "$ref": "#/components/schemas/CreateAddressLocationDto"
+          },
+          "appliances": {
+            "description": "Defaults to all false when omitted.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CreateAddressAppliancesDto"
+              }
+            ]
+          },
+          "terms": {
+            "description": "Defaults to not accepted when omitted.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CreateAddressTermsDto"
+              }
+            ]
+          },
+          "contractType": {
+            "type": "string",
+            "description": "Free-form contract type to record for this address",
+            "example": "dynamic"
+          }
+        },
+        "required": [
+          "location"
+        ]
+      },
+      "AddressLocationDto": {
+        "type": "object",
+        "properties": {
+          "postalCode": {
+            "type": "string",
+            "description": "Postal code",
+            "example": "1012 AB"
+          },
+          "houseNumber": {
+            "type": "string",
+            "description": "House number",
+            "example": "42"
+          },
+          "houseNumberAdd": {
+            "type": "string",
+            "description": "House number addition, if any",
+            "example": "B",
+            "nullable": true
+          },
+          "street": {
+            "type": "string",
+            "description": "Street name",
+            "example": "Dam"
+          },
+          "city": {
+            "type": "string",
+            "description": "City",
+            "example": "Amsterdam"
+          },
+          "country": {
+            "type": "string",
+            "description": "ISO 3166-1 alpha-2 country code",
+            "example": "NL",
+            "nullable": true
+          }
+        },
+        "required": [
+          "postalCode",
+          "houseNumber",
+          "street",
+          "city"
+        ]
+      },
+      "AddressAppliancesDto": {
+        "type": "object",
+        "properties": {
+          "hasSolar": {
+            "type": "boolean",
+            "description": "Address has solar panels",
+            "example": true
+          },
+          "hasElectricVehicle": {
+            "type": "boolean",
+            "description": "Address has an electric vehicle",
+            "example": false
+          },
+          "hasHeatPump": {
+            "type": "boolean",
+            "description": "Address has a heat pump",
+            "example": false
+          },
+          "hasHomeBattery": {
+            "type": "boolean",
+            "description": "Address has a home battery",
+            "example": false
+          }
+        },
+        "required": [
+          "hasSolar",
+          "hasElectricVehicle",
+          "hasHeatPump",
+          "hasHomeBattery"
+        ]
+      },
+      "AddressTermsDto": {
+        "type": "object",
+        "properties": {
+          "accepted": {
+            "type": "boolean",
+            "description": "Whether the customer has accepted the terms",
+            "example": true
+          },
+          "docVersion": {
+            "type": "string",
+            "description": "Version of the terms document that was accepted",
+            "example": "2026-01",
+            "nullable": true
+          },
+          "acceptedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the terms were accepted",
+            "example": "2026-06-22T14:30:00.000+00:00",
+            "nullable": true
+          }
+        },
+        "required": [
+          "accepted"
+        ]
+      },
+      "AddressDto": {
+        "type": "object",
+        "properties": {
+          "uuid": {
+            "type": "string",
+            "description": "The unique identifier of the address",
+            "example": "123e4567-e89b-12d3-a456-426614174000"
+          },
+          "realm": {
+            "type": "string",
+            "description": "Tenant the address belongs to. Set at creation from the calling account and cannot be changed afterwards — moving an address between tenants would take its devices, readings and access grants with it.",
+            "example": "chargee"
+          },
+          "location": {
+            "$ref": "#/components/schemas/AddressLocationDto"
+          },
+          "appliances": {
+            "$ref": "#/components/schemas/AddressAppliancesDto"
+          },
+          "terms": {
+            "$ref": "#/components/schemas/AddressTermsDto"
+          },
+          "contractType": {
+            "type": "string",
+            "description": "Free-form contract type recorded for this address",
+            "example": "dynamic",
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "externalDocs": {
+              "description": "ISO 8601",
+              "url": "https://www.rfc-editor.org/rfc/rfc3339#section-5.6"
+            },
+            "example": "2026-03-15T10:00:00.000+00:00",
+            "description": "The time this resource was created."
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "externalDocs": {
+              "description": "ISO 8601",
+              "url": "https://www.rfc-editor.org/rfc/rfc3339#section-5.6"
+            },
+            "example": "2026-03-15T10:00:00.000+00:00",
+            "description": "The time this resource was updated.",
+            "nullable": true
+          },
+          "deletedAt": {
+            "type": "string",
+            "format": "date-time",
+            "externalDocs": {
+              "description": "ISO 8601",
+              "url": "https://www.rfc-editor.org/rfc/rfc3339#section-5.6"
+            },
+            "example": "2026-03-15T10:00:00.000+00:00",
+            "description": "The time this resource was deleted.",
+            "nullable": true
+          }
+        },
+        "required": [
+          "uuid",
+          "realm",
+          "location",
+          "appliances",
+          "terms",
+          "createdAt",
+          "updatedAt",
+          "deletedAt"
+        ]
+      },
+      "UpdateAddressLocationDto": {
+        "type": "object",
+        "properties": {
+          "postalCode": {
+            "type": "string",
+            "description": "Postal code",
+            "example": "1012 AB"
+          },
+          "houseNumber": {
+            "type": "string",
+            "description": "House number",
+            "example": "42"
+          },
+          "houseNumberAdd": {
+            "type": "string",
+            "description": "House number addition. Send an empty string to clear it.",
+            "example": "B"
+          },
+          "street": {
+            "type": "string",
+            "description": "Street name",
+            "example": "Dam"
+          },
+          "city": {
+            "type": "string",
+            "description": "City",
+            "example": "Amsterdam"
+          },
+          "country": {
+            "type": "string",
+            "description": "ISO 3166-1 alpha-2 country code",
+            "example": "NL"
+          }
+        }
+      },
+      "UpdateAddressAppliancesDto": {
+        "type": "object",
+        "properties": {
+          "hasSolar": {
+            "type": "boolean",
+            "description": "Address has solar panels"
+          },
+          "hasElectricVehicle": {
+            "type": "boolean",
+            "description": "Address has an electric vehicle"
+          },
+          "hasHeatPump": {
+            "type": "boolean",
+            "description": "Address has a heat pump"
+          },
+          "hasHomeBattery": {
+            "type": "boolean",
+            "description": "Address has a home battery"
+          }
+        }
+      },
+      "UpdateAddressTermsDto": {
+        "type": "object",
+        "properties": {
+          "accepted": {
+            "type": "boolean",
+            "description": "Whether the customer has accepted the terms"
+          },
+          "docVersion": {
+            "type": "string",
+            "description": "Version of the terms document that was accepted",
+            "example": "2026-01"
+          },
+          "acceptedAt": {
+            "type": "string",
+            "description": "When the terms were accepted (ISO 8601)",
+            "example": "2026-06-22T14:30:00.000Z"
+          }
+        }
+      },
+      "UpdateAddressDto": {
+        "type": "object",
+        "properties": {
+          "location": {
+            "$ref": "#/components/schemas/UpdateAddressLocationDto"
+          },
+          "appliances": {
+            "$ref": "#/components/schemas/UpdateAddressAppliancesDto"
+          },
+          "terms": {
+            "$ref": "#/components/schemas/UpdateAddressTermsDto"
+          },
+          "contractType": {
+            "type": "string",
+            "description": "Free-form contract type recorded for this address",
+            "example": "dynamic"
+          }
+        }
+      },
+      "AddressAccessDto": {
+        "type": "object",
+        "properties": {
+          "uuid": {
+            "type": "string",
+            "description": "The unique identifier of this access grant",
+            "example": "123e4567-e89b-12d3-a456-426614174010"
+          },
+          "addressUuid": {
+            "type": "string",
+            "description": "UUID of the address the grant applies to",
+            "example": "123e4567-e89b-12d3-a456-426614174000"
+          },
+          "sub": {
+            "type": "string",
+            "description": "Identifier of the customer holding the grant — the `sub` they were issued when registered with Chargee, and the value the PATCH and DELETE routes take. Absent when the customer is not yet replicated into our directory, or predates Chargee sign-in and has no `sub`; the grant is still in effect, but it cannot be changed or revoked through this API until they have one.",
+            "example": "4f1c2e8a-9b3d-4a7e-8c21-5d6f7a8b9c0d",
+            "nullable": true
+          },
+          "role": {
+            "type": "string",
+            "description": "The customer's access level on this address",
+            "enum": [
+              "admin",
+              "guest"
+            ],
+            "example": "admin"
+          },
+          "email": {
+            "type": "string",
+            "description": "The customer's email. Absent when the customer is not yet replicated into our directory — the grant itself is still in effect.",
+            "example": "customer@example.com",
+            "nullable": true
+          },
+          "firstName": {
+            "type": "string",
+            "example": "Ada",
+            "nullable": true
+          },
+          "lastName": {
+            "type": "string",
+            "example": "Lovelace",
+            "nullable": true
+          },
+          "fullName": {
+            "type": "string",
+            "example": "Ada Lovelace",
+            "nullable": true
+          },
+          "isActive": {
+            "type": "boolean",
+            "description": "Whether the customer's account is enabled. False here does not revoke the grant — it means the customer cannot currently sign in to use it.",
+            "example": true
+          },
+          "connectedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the grant took effect",
+            "example": "2026-06-22T14:30:00.000+00:00"
+          },
+          "disconnectedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the grant was revoked. Absent while the grant is still in effect.",
+            "example": "2026-08-01T09:00:00.000+00:00",
+            "nullable": true
+          }
+        },
+        "required": [
+          "uuid",
+          "addressUuid",
+          "role",
+          "isActive",
+          "connectedAt"
+        ]
+      },
+      "PaginatedAddressAccessDtoResponse": {
+        "type": "object",
+        "properties": {
+          "meta": {
+            "$ref": "#/components/schemas/PaginatedMeta"
+          },
+          "results": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AddressAccessDto"
+            }
+          }
+        },
+        "required": [
+          "meta",
+          "results"
+        ]
+      },
+      "GrantAddressAccessDto": {
+        "type": "object",
+        "properties": {
+          "sub": {
+            "type": "string",
+            "description": "Identifier of the customer to grant access to — the `sub` they were issued when registered with Chargee. The customer must already exist in our directory; they are never created by this endpoint. The lookup is scoped to your own realm, so a `sub` belonging to another realm simply does not resolve.",
+            "example": "4f1c2e8a-9b3d-4a7e-8c21-5d6f7a8b9c0d"
+          },
+          "role": {
+            "type": "string",
+            "description": "Access level to grant. Required — an omitted role is rejected rather than defaulted, so access level is always deliberate.",
+            "enum": [
+              "admin",
+              "guest"
+            ],
+            "example": "guest"
+          }
+        },
+        "required": [
+          "sub",
+          "role"
+        ]
+      },
+      "UpdateAddressAccessDto": {
+        "type": "object",
+        "properties": {
+          "role": {
+            "type": "string",
+            "description": "The customer's new access level on this address",
+            "enum": [
+              "admin",
+              "guest"
+            ],
+            "example": "admin"
+          }
+        },
+        "required": [
+          "role"
         ]
       }
     }

@@ -89,7 +89,8 @@ export function AddressGroupsPanel({ scan }: { scan: Scan }) {
                       onClick={() => selectGroupForAddress(g.uuid, g.name)}
                     >
                       {g.name || g.key}
-                      {g.groupKind ? ` · ${g.groupKind}` : ''}
+                      {g.steerable ? ` · ${t('devices.groups.steerable')}` : ''}
+                      {g.aggregatable ? ` · ${t('devices.groups.aggregatable')}` : ''}
                     </button>
                   )
                 })}

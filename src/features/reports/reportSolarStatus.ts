@@ -54,7 +54,7 @@ export function deriveProductionStatus(
 /**
  * Whether the address's Sparky is delivering fresh electricity data:
  * - `none` when the address has no Sparky at all,
- * - `active` when the latest electricity reading is within `SPARKY_STALE_MS`,
+ * - `active` when its smart meter last reported within `SPARKY_STALE_MS`,
  * - `inactive` otherwise (stale or no reading — so it can't curtail local inverters).
  */
 export function deriveSparkyStatus(hasSparky: boolean, lastElectricityTime: string | null): SparkyStatus {

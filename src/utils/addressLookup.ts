@@ -1,5 +1,5 @@
 import { isAxiosError } from 'axios'
-import type { GroupAddressDto, GroupFlintDto, GroupSparkyDto } from '@/api/generated/model'
+import type { GroupAddressDto, GroupFlintDto, GroupSparkyDto, SparkyDto } from '@/api/generated/model'
 import {
   sparkyControllerGetSparkyDetailsV2,
   sparkyControllerGetSparkyDetailsByBoxCodeV2,
@@ -26,7 +26,19 @@ function addressRecord(
   uuid: string,
   devices: { sparky?: GroupSparkyDto; flint?: GroupFlintDto } = {},
 ): GroupAddressDto {
-  return { uuid, sparky: devices.sparky ?? null, flint: devices.flint ?? null, createdAt: '', updatedAt: null }
+  return {
+    uuid,
+    sparky: devices.sparky ?? null,
+    smartMeter: null,
+    flint: devices.flint ?? null,
+    createdAt: '',
+    updatedAt: null,
+  }
+}
+
+function sparkyRecord(s: SparkyDto, boxCode: string | null): GroupSparkyDto {
+  const { uuid, serialNumber, connectedAt, disconnectedAt, createdAt, updatedAt } = s
+  return { uuid, serialNumber, boxCode, connectedAt, disconnectedAt, createdAt, updatedAt }
 }
 
 /**
@@ -62,7 +74,7 @@ export async function lookupAddress(input: string, signal?: AbortSignal): Promis
         async () => {
           const s = await sparkyControllerGetSparkyDetailsV2(q, undefined, signal)
           return s?.addressUuid
-            ? addressRecord(s.addressUuid, { sparky: { uuid: s.uuid, serialNumber: s.serialNumber, boxCode: null } })
+            ? addressRecord(s.addressUuid, { sparky: sparkyRecord(s, null) })
             : null
         },
         async () => {
@@ -74,7 +86,7 @@ export async function lookupAddress(input: string, signal?: AbortSignal): Promis
         async () => {
           const s = await sparkyControllerGetSparkyDetailsByBoxCodeV2({ boxCode: q }, undefined, signal)
           return s?.addressUuid
-            ? addressRecord(s.addressUuid, { sparky: { uuid: s.uuid, serialNumber: s.serialNumber, boxCode: q } })
+            ? addressRecord(s.addressUuid, { sparky: sparkyRecord(s, q) })
             : null
         },
       ]

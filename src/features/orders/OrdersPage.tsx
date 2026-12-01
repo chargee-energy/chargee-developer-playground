@@ -35,6 +35,8 @@ import { formatBoxCode } from '@/utils/sparky'
 import { StatusChip } from './StatusChip'
 import { OrderDetailDrawer } from './OrderDetailDrawer'
 import { OrdersFunnel } from './OrdersFunnel'
+import { OrderDateRangeFilter } from './OrderDateRangeFilter'
+import { filterByCreatedAt, type OrderDateRange } from './orderDateRange'
 
 const PAGE_SIZE = 20
 const STALE_DAYS = 5
@@ -66,13 +68,17 @@ export function OrdersPage() {
   const [selected, setSelected] = useState<Order | null>(null)
   const [filter, setFilter] = useState<OrderFilter>('all')
   const [search, setSearch] = useState('')
+  const [dateRange, setDateRange] = useState<OrderDateRange>({ preset: 'all', from: '', to: '' })
 
   const ordersQuery = useQuery({
     queryKey: ['all-orders'],
     queryFn: ({ signal }) => getAllOrders(signal),
     enabled: connected,
   })
-  const orders = useMemo(() => ordersQuery.data?.orders ?? [], [ordersQuery.data])
+  const allOrders = useMemo(() => ordersQuery.data?.orders ?? [], [ordersQuery.data])
+  // Everything on the page (funnel, chip counts, list, CSV) works on the orders
+  // created within the selected date range.
+  const orders = useMemo(() => filterByCreatedAt(allOrders, dateRange), [allOrders, dateRange])
 
   // Map each Ampere group serial/box-code → its address, so a shipped serial
   // can be flagged as activated and linked straight to its Ampere address.
@@ -88,7 +94,7 @@ export function OrdersPage() {
   }, [addresses])
   const activated = useMemo(() => new Set(addressBySerial.keys()), [addressBySerial])
 
-  // Analytics over the full order set.
+  // Analytics over the (date-filtered) order set.
   const stats = useMemo(() => {
     const threshold = Date.now() - STALE_MS
     const total = orders.length
@@ -162,7 +168,7 @@ export function OrdersPage() {
   )
 
   // Reset to the first page whenever the result set changes.
-  useEffect(() => setPage(1), [filter, search])
+  useEffect(() => setPage(1), [filter, search, dateRange])
 
   // Client-side pagination over the filtered set.
   const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE))
@@ -255,6 +261,8 @@ export function OrdersPage() {
       />
 
       {/* Analytics funnel: order → fulfilled → activated */}
+      <OrderDateRangeFilter range={dateRange} onChange={setDateRange} />
+
       <OrdersFunnel stats={stats} hasGroup={!!groupUuid} loading={ordersQuery.isLoading} />
 
       {/* Search + filters */}
@@ -305,7 +313,7 @@ export function OrdersPage() {
         isLoading={ordersQuery.isLoading}
         error={ordersQuery.error}
         isEmpty={filtered.length === 0}
-        emptyMessage={orders.length === 0 ? t('orders.empty') : t('common.noResults')}
+        emptyMessage={allOrders.length === 0 ? t('orders.empty') : t('common.noResults')}
         onRetry={() => ordersQuery.refetch()}
       >
         <div className="space-y-4">

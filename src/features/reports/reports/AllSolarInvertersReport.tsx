@@ -77,6 +77,11 @@ export function AllSolarInvertersReport() {
       header: t('reports.col.lastProduction'),
       render: (r) => (r.lastProductionTime ? new Date(r.lastProductionTime).toLocaleString() : '—'),
     },
+    {
+      key: 'createdAt',
+      header: t('reports.col.createdAt'),
+      render: (r) => (r.createdAt ? new Date(r.createdAt).toLocaleString() : '—'),
+    },
   ]
 
   // Tiles recount for the filtered view. The inverter/address counts describe the

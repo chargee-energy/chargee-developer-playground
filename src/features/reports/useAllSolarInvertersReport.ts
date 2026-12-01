@@ -1,12 +1,7 @@
 import { useCallback } from 'react'
 import { solarInvertersControllerListV2 } from '@/api/generated/solar-inverters/solar-inverters'
-import {
-  smartMetersControllerGetSmartMetersForAddressV2,
-  smartMetersControllerGetLatestElectricityReadingV2,
-} from '@/api/generated/smart-meters/smart-meters'
 import type { GroupAddressDto, SolarInverterDto } from '@/api/generated/model'
 import { useAddressReport } from './useAddressReport'
-import { asString, mostRecent } from './reportFreshness'
 import {
   deriveConnectionType,
   deriveProductionStatus,
@@ -30,6 +25,7 @@ export interface SolarInverterReportRow {
   productionRateWh: number | null
   sparkyStatus: SparkyStatus
   lastElectricityTime: string | null
+  createdAt: string | null
 }
 
 function buildRows(
@@ -54,51 +50,27 @@ function buildRows(
       productionRateWh: ps ? ps.productionRate ?? null : null,
       sparkyStatus: sparky.status,
       lastElectricityTime: sparky.lastElectricityTime,
+      createdAt: inv.createdAt ?? null,
     }
   })
 }
 
 /**
- * Freshness of the address's Sparky, from the latest electricity reading of its
- * smart meter(s). Fully defensive: a missing Sparky, no meters, or any API error
- * resolves to a status without throwing, so one bad address can't fail the run.
+ * Freshness of the address's Sparky, from when its smart meter last reported on
+ * the live P1 stream (`smartMeter.lastSentAt` on the group address listing, so
+ * no extra requests). No smart meter or no report yet counts as inactive.
  */
-async function fetchSparkyStatus(
-  address: GroupAddressDto,
-  signal: AbortSignal,
-): Promise<{ status: SparkyStatus; lastElectricityTime: string | null }> {
+function sparkyStatus(address: GroupAddressDto): { status: SparkyStatus; lastElectricityTime: string | null } {
   if (!address.sparky?.serialNumber) return { status: 'none', lastElectricityTime: null }
-  try {
-    const metersRes = await smartMetersControllerGetSmartMetersForAddressV2(address.uuid, undefined, signal)
-    const meters = metersRes.results ?? []
-    const electricity = meters.filter((m: any) => m.eanElectricity)
-    const targets = electricity.length ? electricity : meters
-    const times = await Promise.all(
-      targets.map(async (m: any) => {
-        try {
-          const reading = await smartMetersControllerGetLatestElectricityReadingV2(address.uuid, m.identifier, undefined, signal)
-          // `time` is typed as an opaque DateTime but is an ISO string at runtime.
-          return asString((reading as any).time)
-        } catch {
-          return null
-        }
-      }),
-    )
-    const latest = mostRecent(...times)
-    return { status: deriveSparkyStatus(true, latest), lastElectricityTime: latest }
-  } catch {
-    return { status: deriveSparkyStatus(true, null), lastElectricityTime: null }
-  }
+  const lastSentAt = address.smartMeter?.lastSentAt ?? null
+  return { status: deriveSparkyStatus(true, lastSentAt), lastElectricityTime: lastSentAt }
 }
 
 /** Group-wide "All Solar Inverters" report — one row per inverter. */
 export function useAllSolarInvertersReport(groupUuid: string | null) {
   const fetchRows = useCallback(async (address: GroupAddressDto, signal: AbortSignal) => {
-    const [invRes, sparky] = await Promise.all([
-      solarInvertersControllerListV2(address.uuid, undefined, signal),
-      fetchSparkyStatus(address, signal),
-    ])
-    return buildRows(address, invRes.results ?? [], sparky)
+    const invRes = await solarInvertersControllerListV2(address.uuid, undefined, signal)
+    return buildRows(address, invRes.results ?? [], sparkyStatus(address))
   }, [])
 
   return useAddressReport<SolarInverterReportRow>(groupUuid, 'allSolarInverters', fetchRows)
