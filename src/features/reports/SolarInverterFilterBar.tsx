@@ -9,6 +9,7 @@ const STATUS_VALUES: ProductionStatus[] = ['connected', 'stale', 'disconnected']
 const SPARKY_VALUES: SparkyStatus[] = ['active', 'inactive', 'none']
 const SORT_KEYS: SortKey[] = [
   'lastProductionTime',
+  'createdAt',
   'connectionType',
   'productionStatus',
   'sparkyStatus',

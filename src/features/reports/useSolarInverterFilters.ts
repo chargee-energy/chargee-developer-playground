@@ -12,6 +12,7 @@ export type SortKey =
   | 'productionStatus'
   | 'sparkyStatus'
   | 'lastProductionTime'
+  | 'createdAt'
 export type SortDir = 'asc' | 'desc'
 
 export interface SolarInverterFilterState {
@@ -25,8 +26,9 @@ export interface SolarInverterFilterState {
 
 /** Scalar used for sorting each column (missing values sort last in asc order). */
 function sortValue(row: SolarInverterReportRow, key: SortKey): string | number {
-  if (key === 'lastProductionTime') {
-    return row.lastProductionTime ? new Date(row.lastProductionTime).getTime() : -Infinity
+  if (key === 'lastProductionTime' || key === 'createdAt') {
+    const time = row[key]
+    return time ? new Date(time).getTime() : -Infinity
   }
   return (row[key] ?? '').toString().toLowerCase()
 }
