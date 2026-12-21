@@ -1,8 +1,9 @@
 import { deriveFreshness } from './reportFreshness'
+import { isLiveConnection, type ConnectionFlags } from './reportConnection'
 
-/** Local (steerable) inverters stream live, so their data is stale after 1 minute. */
+/** Steerable or live-capable inverters stream live, so their data is stale after 1 minute. */
 export const LOCAL_STALE_MS = 60 * 1000
-/** Cloud (non-steerable) inverters report periodically, so stale after 8 hours. */
+/** Other inverters report periodically, so stale after 8 hours. */
 export const CLOUD_STALE_MS = 8 * 60 * 60 * 1000
 /**
  * A Sparky feeds P1 electricity readings roughly every few seconds to minutes;
@@ -11,41 +12,27 @@ export const CLOUD_STALE_MS = 8 * 60 * 60 * 1000
  */
 export const SPARKY_STALE_MS = 15 * 60 * 1000
 
-export type ConnectionType = 'local' | 'cloud'
 export type ProductionStatus = 'connected' | 'stale' | 'disconnected'
 /** Whether the address's Sparky is delivering fresh electricity data. */
 export type SparkyStatus = 'active' | 'inactive' | 'none'
 
-interface ConnectionInput {
-  isSteerable?: unknown
-  liveDataSupported?: unknown
-}
-
-/**
- * A "local" inverter streams live data (steerable or live-capable); anything
- * else is served via the cloud. Mirrors the Live vs Cloud badge in DevicesPage.
- */
-export function deriveConnectionType(info: ConnectionInput | null | undefined): ConnectionType {
-  return info?.isSteerable === true || info?.liveDataSupported === true ? 'local' : 'cloud'
-}
-
 /**
  * Production health from the last production state:
  * - `disconnected` when there is no state/timestamp,
- * - `stale` when the timestamp is older than the connection's threshold
- *   (1 min for local, 8 h for cloud),
+ * - `stale` when the timestamp is older than the threshold: 1 min when the
+ *   inverter is steerable or live-capable (it streams), otherwise 8 h,
  * - `connected` otherwise.
- * The stale threshold follows the same local/cloud rule as `deriveConnectionType`
- * (steerable OR live-data-capable = local), so connection type and freshness agree.
+ * The threshold follows the device's flags, not its source (see
+ * `reportConnection`), so the same inverter is fresh or stale everywhere.
  */
 export function deriveProductionStatus(
   lastProductionState: { time?: string | null } | null | undefined,
-  connection?: ConnectionInput,
+  connection?: ConnectionFlags,
 ): ProductionStatus {
   const time = lastProductionState?.time
   if (!lastProductionState || !time) return 'disconnected'
 
-  const threshold = deriveConnectionType(connection) === 'local' ? LOCAL_STALE_MS : CLOUD_STALE_MS
+  const threshold = isLiveConnection(connection) ? LOCAL_STALE_MS : CLOUD_STALE_MS
   const ageMs = Date.now() - new Date(time).getTime()
   if (Number.isFinite(ageMs) && ageMs > threshold) return 'stale'
   return 'connected'

@@ -2,6 +2,7 @@ import { useCallback } from 'react'
 import { vehicleControllerGetVehiclesForAddressV2 } from '@/api/generated/vehicles/vehicles'
 import type { GroupAddressDto, VehicleDto } from '@/api/generated/model'
 import { useAddressReport } from './useAddressReport'
+import { deriveConnectionSource, type ConnectionSource } from './reportConnection'
 import { deriveFreshness, mostRecent, type FreshnessStatus } from './reportFreshness'
 
 // Vehicles report over the air far less often than local inverters, so a wider
@@ -20,6 +21,8 @@ export interface VehicleReportRow {
   batteryLevel: number | null
   isCharging: boolean | null
   isPluggedIn: boolean | null
+  /** Enode cloud for now: the API exposes no flags or integration path for these yet. */
+  connectionType: ConnectionSource
   status: FreshnessStatus
   lastSeen: string | null
   createdAt: string | null
@@ -29,7 +32,7 @@ function toStr(v: unknown): string | null {
   return typeof v === 'string' ? v : null
 }
 
-function buildRows(address: GroupAddressDto, vehicles: VehicleDto[]): VehicleReportRow[] {
+export function buildRows(address: GroupAddressDto, vehicles: VehicleDto[]): VehicleReportRow[] {
   return vehicles.map((v) => {
     const info: any = v.info ?? {}
     const charge: any = v.lastChargeState ?? {}
@@ -56,6 +59,7 @@ function buildRows(address: GroupAddressDto, vehicles: VehicleDto[]): VehicleRep
       batteryLevel: typeof charge.batteryLevel === 'number' ? charge.batteryLevel : null,
       isCharging: typeof charge.isCharging === 'boolean' ? charge.isCharging : null,
       isPluggedIn: typeof charge.isPluggedIn === 'boolean' ? charge.isPluggedIn : null,
+      connectionType: deriveConnectionSource(null),
       status: deriveFreshness(lastSeen, VEHICLE_STALE_MS),
       lastSeen,
       createdAt: v.createdAt ?? null,

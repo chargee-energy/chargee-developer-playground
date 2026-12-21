@@ -7,7 +7,9 @@ import {
 import { mapWithConcurrency } from '@/utils/concurrency'
 import { loadAllAddresses } from './useAddressReport'
 import { asBoolean, asString } from './reportFreshness'
-import { deriveConnectionType, deriveProductionStatus, type ConnectionType, type ProductionStatus } from './reportSolarStatus'
+import { deriveProductionStatus, type ProductionStatus } from './reportSolarStatus'
+import { deriveConnectionSource, type ConnectionSource } from './reportConnection'
+import { loadInverterIntegrations } from './groupInverters'
 
 const FETCH_CONCURRENCY = 4
 const FETCH_STAGGER_MS = 60
@@ -48,8 +50,8 @@ export interface InverterRef {
   inverterId: string
   brand: string | null
   model: string | null
-  /** Live-streaming (steerable/live-capable) vs cloud-reported. */
-  connection: ConnectionType
+  /** Local, Chargee cloud or Enode cloud (see `reportConnection`). */
+  connection: ConnectionSource
   /** Device health from `lastProductionState`, per the shared thresholds. */
   productionStatus: ProductionStatus
   lastProductionTime: string | null
@@ -95,7 +97,10 @@ export async function loadSteerableInverters(
   onProgress: (done: number, total: number) => void,
   signal: AbortSignal,
 ): Promise<SteerableScan> {
-  const addresses = await loadAllAddresses(groupUuid, signal)
+  const [addresses, integrations] = await Promise.all([
+    loadAllAddresses(groupUuid, signal),
+    loadInverterIntegrations(groupUuid, signal),
+  ])
   let done = 0
   onProgress(0, addresses.length)
 
@@ -113,7 +118,7 @@ export async function loadSteerableInverters(
           inverterId: i.identifier,
           brand: asString(i.info?.brand),
           model: asString(i.info?.model),
-          connection: deriveConnectionType(i.info),
+          connection: deriveConnectionSource(i.info, integrations.get(i.identifier)),
           productionStatus: deriveProductionStatus(i.lastProductionState, i.info),
           lastProductionTime: asString(i.lastProductionState?.time),
           sparkySerial: asString(a.sparky?.serialNumber),

@@ -45,6 +45,21 @@ export interface GroupSolarInverterDto {
    * @nullable
    */
   brand?: string | null;
+  /**
+   * Model name as provided by the vendor
+   * @nullable
+   */
+  model?: string | null;
+  /**
+   * Whether the inverter is steerable
+   * @nullable
+   */
+  isSteerable?: boolean | null;
+  /**
+   * Whether the inverter supports solar live updates
+   * @nullable
+   */
+  isLiveDataSupported?: boolean | null;
   /** Whether the inverter is read through a cloud vendor integration (e.g. Enode) or a local gateway (Sparky/Flint) */
   connectionType: GroupSolarInverterDtoConnectionType;
   /**

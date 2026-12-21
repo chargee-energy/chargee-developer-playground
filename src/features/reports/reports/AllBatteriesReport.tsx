@@ -9,10 +9,19 @@ import { useAllBatteriesReport, type BatteryReportRow } from '../useAllBatteries
 import type { FreshnessStatus } from '../reportFreshness'
 import { ReportFilterBar } from '../ReportFilterBar'
 import { useReportFilters, type ReportFilterConfig } from '../reportFilters'
+import { ConnectionBadge } from '../ConnectionBadge'
+import { CONNECTION_SOURCES } from '../reportConnection'
 
 const BATTERY_FILTERS: ReportFilterConfig<BatteryReportRow, keyof BatteryReportRow & string> = {
   search: (r) => [r.addressUuid, r.sparkySerial, r.flintSerial, r.brand, r.model, r.identifier],
   groups: [
+    {
+      id: 'connection',
+      labelKey: 'connection',
+      value: (r) => r.connectionType,
+      values: CONNECTION_SOURCES,
+      labelPrefix: 'reports.connection',
+    },
     {
       id: 'status',
       labelKey: 'status',
@@ -36,6 +45,7 @@ const BATTERY_FILTERS: ReportFilterConfig<BatteryReportRow, keyof BatteryReportR
     { key: 'batteryLevel', labelKey: 'battery', type: 'number' },
     { key: 'brand', labelKey: 'brand' },
     { key: 'model', labelKey: 'model' },
+    { key: 'connectionType', labelKey: 'connection' },
     { key: 'addressUuid', labelKey: 'address' },
   ],
   defaultSort: { key: 'lastSeen', dir: 'desc' },
@@ -60,6 +70,11 @@ export function AllBatteriesReport() {
     { key: 'flintSerial', header: t('reports.col.flint'), render: (r) => r.flintSerial ?? '—' },
     { key: 'brand', header: t('reports.col.brand'), render: (r) => r.brand || '—' },
     { key: 'model', header: t('reports.col.model'), render: (r) => r.model ?? '—' },
+    {
+      key: 'connectionType',
+      header: t('reports.col.connection'),
+      render: (r) => <ConnectionBadge source={r.connectionType} />,
+    },
     { key: 'batteryLevel', header: t('reports.col.battery'), render: (r) => (r.batteryLevel != null ? `${r.batteryLevel}%` : '—') },
     { key: 'activity', header: t('reports.col.charge'), render: (r) => t(`reports.batteryState.${r.activity}`) },
     {

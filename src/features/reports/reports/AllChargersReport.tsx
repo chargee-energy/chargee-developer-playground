@@ -9,6 +9,8 @@ import { useAllChargersReport, type ChargerReportRow } from '../useAllChargersRe
 import type { FreshnessStatus } from '../reportFreshness'
 import { ReportFilterBar } from '../ReportFilterBar'
 import { useReportFilters, type ReportFilterConfig } from '../reportFilters'
+import { ConnectionBadge } from '../ConnectionBadge'
+import { CONNECTION_SOURCES, sourceSplit } from '../reportConnection'
 
 const CHARGER_FILTERS: ReportFilterConfig<ChargerReportRow, keyof ChargerReportRow & string> = {
   search: (r) => [r.addressUuid, r.sparkySerial, r.flintSerial, r.brand, r.model, r.identifier],
@@ -17,7 +19,7 @@ const CHARGER_FILTERS: ReportFilterConfig<ChargerReportRow, keyof ChargerReportR
       id: 'connection',
       labelKey: 'connection',
       value: (r) => r.connectionType,
-      values: ['local', 'cloud'],
+      values: CONNECTION_SOURCES,
       labelPrefix: 'reports.connection',
     },
     {
@@ -72,16 +74,7 @@ export function AllChargersReport() {
     {
       key: 'connectionType',
       header: t('reports.col.connection'),
-      render: (r) => (
-        <span
-          className={cn(
-            'inline-flex items-center rounded-full px-2 py-0.5 text-11 font-bold',
-            r.connectionType === 'local' ? 'bg-light-green text-green' : 'bg-light-purple-3 text-dark-purple',
-          )}
-        >
-          {t(`reports.connection.${r.connectionType}`)}
-        </span>
-      ),
+      render: (r) => <ConnectionBadge source={r.connectionType} />,
     },
     { key: 'activity', header: t('reports.col.charge'), render: (r) => t(`reports.chargeState.${r.activity}`) },
     {
@@ -109,8 +102,7 @@ export function AllChargersReport() {
     const total = view.length
     const connected = view.filter((r) => r.status === 'connected').length
     const stale = view.filter((r) => r.status === 'stale').length
-    const local = view.filter((r) => r.connectionType === 'local').length
-    const cloud = total - local
+    const split = sourceSplit(view)
     const charging = view.filter((r) => r.activity === 'charging').length
     return [
       { label: t('reports.metrics.totalChargers'), value: total },
@@ -121,8 +113,8 @@ export function AllChargersReport() {
       },
       {
         label: t('reports.metrics.distribution'),
-        value: `${pct(local, total)}% / ${pct(cloud, total)}%`,
-        sub: t('reports.metrics.distributionSub', { local, cloud }),
+        value: `${pct(split.local, total)}% / ${pct(split.chargee, total)}% / ${pct(split.enode, total)}%`,
+        sub: t('reports.metrics.sourceSplitSub', split),
       },
       { label: t('reports.metrics.connected'), value: `${pct(connected, total)}%`, sub: `${connected} / ${total}` },
       { label: t('reports.metrics.stale'), value: `${pct(stale, total)}%`, sub: `${stale} / ${total}` },

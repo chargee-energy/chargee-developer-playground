@@ -2,14 +2,9 @@ import { useCallback } from 'react'
 import { solarInvertersControllerListV2 } from '@/api/generated/solar-inverters/solar-inverters'
 import type { GroupAddressDto, SolarInverterDto } from '@/api/generated/model'
 import { useAddressReport } from './useAddressReport'
-import {
-  deriveConnectionType,
-  deriveProductionStatus,
-  deriveSparkyStatus,
-  type ConnectionType,
-  type ProductionStatus,
-  type SparkyStatus,
-} from './reportSolarStatus'
+import { deriveProductionStatus, deriveSparkyStatus, type ProductionStatus, type SparkyStatus } from './reportSolarStatus'
+import { deriveConnectionSource, type ConnectionSource, type IntegrationPath } from './reportConnection'
+import { loadInverterIntegrations } from './groupInverters'
 
 export interface SolarInverterReportRow {
   addressUuid: string
@@ -18,7 +13,7 @@ export interface SolarInverterReportRow {
   identifier: string
   brand: string
   model: string | null
-  connectionType: ConnectionType
+  connectionType: ConnectionSource
   productionStatus: ProductionStatus
   lastProductionTime: string | null
   isProducing: boolean | null
@@ -32,6 +27,7 @@ function buildRows(
   address: GroupAddressDto,
   inverters: SolarInverterDto[],
   sparky: { status: SparkyStatus; lastElectricityTime: string | null },
+  integrations?: Map<string, IntegrationPath>,
 ): SolarInverterReportRow[] {
   return inverters.map((inv) => {
     const info: any = inv.info ?? {}
@@ -43,7 +39,7 @@ function buildRows(
       identifier: inv.identifier,
       brand: info.brand ?? '',
       model: info.model ?? null,
-      connectionType: deriveConnectionType(info),
+      connectionType: deriveConnectionSource(info, integrations?.get(inv.identifier)),
       productionStatus: deriveProductionStatus(ps, info),
       lastProductionTime: ps?.time ?? null,
       isProducing: ps ? ps.isProducing ?? null : null,
@@ -66,12 +62,24 @@ function sparkyStatus(address: GroupAddressDto): { status: SparkyStatus; lastEle
   return { status: deriveSparkyStatus(true, lastSentAt), lastElectricityTime: lastSentAt }
 }
 
-/** Group-wide "All Solar Inverters" report — one row per inverter. */
+/**
+ * Group-wide "All Solar Inverters" report — one row per inverter. One group
+ * call up front tells local from cloud inverters, so each row can say Local,
+ * Chargee cloud or Enode cloud.
+ */
 export function useAllSolarInvertersReport(groupUuid: string | null) {
-  const fetchRows = useCallback(async (address: GroupAddressDto, signal: AbortSignal) => {
-    const invRes = await solarInvertersControllerListV2(address.uuid, undefined, signal)
-    return buildRows(address, invRes.results ?? [], sparkyStatus(address))
-  }, [])
+  const fetchRows = useCallback(
+    async (address: GroupAddressDto, signal: AbortSignal, integrations: Map<string, IntegrationPath>) => {
+      const invRes = await solarInvertersControllerListV2(address.uuid, undefined, signal)
+      return buildRows(address, invRes.results ?? [], sparkyStatus(address), integrations)
+    },
+    [],
+  )
 
-  return useAddressReport<SolarInverterReportRow>(groupUuid, 'allSolarInverters', fetchRows)
+  return useAddressReport<SolarInverterReportRow, Map<string, IntegrationPath>>(
+    groupUuid,
+    'allSolarInverters',
+    fetchRows,
+    loadInverterIntegrations,
+  )
 }

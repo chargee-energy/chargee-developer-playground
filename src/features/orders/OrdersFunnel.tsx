@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next'
+import { cn } from '@/utils/cn'
 
 export interface OrderStats {
   total: number
@@ -10,6 +11,11 @@ export interface OrderStats {
   activated: number
   /** Shipped (fulfilled) but not activated, ordered more than 5 days ago. */
   stale: number
+  /**
+   * Of the activated, how many have a connected asset. Undefined until a
+   * connected-asset check covers the current scope, which hides the stage.
+   */
+  connected?: number
 }
 
 const pct = (part: number, whole: number) => (whole > 0 ? Math.round((part / whole) * 100) : 0)
@@ -22,7 +28,10 @@ const GAP = 16
 
 interface Props {
   stats: OrderStats
+  /** Whether activation data is available (a group, or Sparky lookups). */
   hasGroup: boolean
+  /** Shown instead of activation figures when they aren't available. */
+  pickHint?: string
   loading?: boolean
 }
 
@@ -32,9 +41,9 @@ interface Props {
  * look; precise figures sit underneath. Not-activated and pending are surfaced
  * as secondary stats, and the activation rate as a callout.
  */
-export function OrdersFunnel({ stats, hasGroup, loading }: Props) {
+export function OrdersFunnel({ stats, hasGroup, pickHint, loading }: Props) {
   const { t } = useTranslation()
-  const { total, pending, fulfilled, sparkies, activated, stale } = stats
+  const { total, pending, fulfilled, sparkies, activated, stale, connected } = stats
   const notActivated = Math.max(0, sparkies - activated)
 
   const stages = [
@@ -56,9 +65,20 @@ export function OrdersFunnel({ stats, hasGroup, loading }: Props) {
       key: 'activated',
       label: t('orders.statActivated'),
       value: hasGroup ? activated : null,
-      caption: hasGroup ? t('orders.funnelOfFulfilled', { pct: pct(activated, sparkies) }) : t('orders.funnelPickGroup'),
+      caption: hasGroup ? t('orders.funnelOfFulfilled', { pct: pct(activated, sparkies) }) : (pickHint ?? t('orders.funnelPickGroup')),
       color: '#8A6FE8',
     },
+    ...(hasGroup && connected != null
+      ? [
+          {
+            key: 'connected',
+            label: t('orders.statAssetConnected'),
+            value: connected,
+            caption: t('orders.funnelOfActivated', { pct: pct(connected, activated) }),
+            color: '#16B364',
+          },
+        ]
+      : []),
   ]
 
   const maxV = Math.max(total, 1)
@@ -111,7 +131,7 @@ export function OrdersFunnel({ stats, hasGroup, loading }: Props) {
       </svg>
 
       {/* Figures aligned under each segment */}
-      <div className="mt-3 grid grid-cols-3 gap-2">
+      <div className={cn('mt-3 grid gap-2', stages.length === 4 ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-3')}>
         {stages.map((s) => (
           <div key={s.key} className="flex items-center gap-2">
             <span className="text-3xl font-extrabold tabular-nums" style={{ color: s.color }}>

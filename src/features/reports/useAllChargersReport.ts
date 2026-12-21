@@ -2,7 +2,8 @@ import { useCallback } from 'react'
 import { chargerControllerGetChargersForAddressV2 } from '@/api/generated/chargers/chargers'
 import type { ChargerDto, GroupAddressDto } from '@/api/generated/model'
 import { useAddressReport } from './useAddressReport'
-import { deriveConnectionType, LOCAL_STALE_MS, CLOUD_STALE_MS, type ConnectionType } from './reportSolarStatus'
+import { LOCAL_STALE_MS, CLOUD_STALE_MS } from './reportSolarStatus'
+import { deriveConnectionSource, isLiveConnection, type ConnectionSource } from './reportConnection'
 import { asBoolean, asNumber, asString, deriveFreshness, type FreshnessStatus } from './reportFreshness'
 
 export type ChargeActivity = 'charging' | 'pluggedIn' | 'idle'
@@ -15,17 +16,19 @@ export interface ChargerReportRow {
   brand: string
   model: string | null
   year: number | null
-  connectionType: ConnectionType
+  connectionType: ConnectionSource
   status: FreshnessStatus
   activity: ChargeActivity
   lastSeen: string | null
   createdAt: string | null
 }
 
-function buildRows(address: GroupAddressDto, chargers: ChargerDto[]): ChargerReportRow[] {
+export function buildRows(address: GroupAddressDto, chargers: ChargerDto[]): ChargerReportRow[] {
   return chargers.map((c) => {
     const cs: any = c.lastChargeState ?? {}
-    const connectionType = deriveConnectionType({ isSteerable: c.isSteerable, liveDataSupported: c.liveDataSupported })
+    const flags = { isSteerable: c.isSteerable, liveDataSupported: c.liveDataSupported }
+    // No integration path on the charger endpoint yet, so Chargee cloud can't be told apart from local.
+    const connectionType = deriveConnectionSource(flags)
     const lastSeen = asString(cs.time)
     const activity: ChargeActivity =
       asBoolean(cs.isCharging) === true ? 'charging' : asBoolean(cs.isPluggedIn) === true ? 'pluggedIn' : 'idle'
@@ -38,7 +41,7 @@ function buildRows(address: GroupAddressDto, chargers: ChargerDto[]): ChargerRep
       model: c.model ?? null,
       year: asNumber(c.year),
       connectionType,
-      status: deriveFreshness(lastSeen, connectionType === 'local' ? LOCAL_STALE_MS : CLOUD_STALE_MS),
+      status: deriveFreshness(lastSeen, isLiveConnection(flags) ? LOCAL_STALE_MS : CLOUD_STALE_MS),
       activity,
       lastSeen,
       createdAt: c.createdAt ?? null,

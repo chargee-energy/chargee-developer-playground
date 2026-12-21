@@ -34,12 +34,15 @@ export const loadAllAddresses = loadAllGroupAddresses
  * (keyed by `<cacheKeyPrefix>:<groupUuid>`) so results survive navigation.
  *
  * `fetchRows` receives each address (so it can attach sparky/flint info) and
- * returns zero or more rows for that address.
+ * returns zero or more rows for that address. The optional `prepare` runs once
+ * per run, before the per-address calls, and its result is passed to every
+ * `fetchRows` call (e.g. one group-wide lookup the rows need).
  */
-export function useAddressReport<TRow>(
+export function useAddressReport<TRow, TCtx = undefined>(
   groupUuid: string | null,
   cacheKeyPrefix: string,
-  fetchRows: (address: GroupAddressDto, signal: AbortSignal) => Promise<TRow[]>,
+  fetchRows: (address: GroupAddressDto, signal: AbortSignal, ctx: TCtx) => Promise<TRow[]>,
+  prepare?: (groupUuid: string, signal: AbortSignal) => Promise<TCtx>,
 ) {
   const cacheKey = groupUuid ? `${cacheKeyPrefix}:${groupUuid}` : null
   const setEntry = useReportCache((s) => s.setEntry)
@@ -47,6 +50,8 @@ export function useAddressReport<TRow>(
   // Keep the latest fetcher without forcing `run` to change identity.
   const fetchRef = useRef(fetchRows)
   fetchRef.current = fetchRows
+  const prepareRef = useRef(prepare)
+  prepareRef.current = prepare
 
   const readCache = (key: string | null) =>
     key ? useReportCache.getState().getEntry<CachedReport<TRow>>(key) : undefined
@@ -98,7 +103,10 @@ export function useAddressReport<TRow>(
     setProgress({ done: 0, total: 0 })
 
     try {
-      const addresses = await loadAllAddresses(groupUuid, signal)
+      const [addresses, ctx] = await Promise.all([
+        loadAllAddresses(groupUuid, signal),
+        prepareRef.current ? prepareRef.current(groupUuid, signal) : Promise.resolve(undefined as TCtx),
+      ])
       if (signal.aborted) {
         setStatus('cancelled')
         return
@@ -108,7 +116,7 @@ export function useAddressReport<TRow>(
       const perAddress = await mapWithConcurrency(
         addresses,
         FETCH_CONCURRENCY,
-        (address) => fetchRef.current(address, signal),
+        (address) => fetchRef.current(address, signal, ctx),
         {
           signal,
           minDelayMs: FETCH_STAGGER_MS,

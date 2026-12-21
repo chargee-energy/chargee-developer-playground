@@ -2,6 +2,7 @@ import { useCallback } from 'react'
 import { hvacControllerGetHvacsForAddressV2 } from '@/api/generated/hvacs/hvacs'
 import type { GroupAddressDto, HvacDto } from '@/api/generated/model'
 import { useAddressReport } from './useAddressReport'
+import { deriveConnectionSource, type ConnectionSource } from './reportConnection'
 import { asBoolean, asNumber, asString, deriveFreshness, type FreshnessStatus } from './reportFreshness'
 
 // HVAC units have no steerable/live flag, so we use a single stale window.
@@ -17,12 +18,14 @@ export interface HvacReportRow {
   category: string | null
   currentTemperature: number | null
   isActive: boolean | null
+  /** Enode cloud for now: the API exposes no flags or integration path for these yet. */
+  connectionType: ConnectionSource
   status: FreshnessStatus
   lastSeen: string | null
   createdAt: string | null
 }
 
-function buildRows(address: GroupAddressDto, hvacs: HvacDto[]): HvacReportRow[] {
+export function buildRows(address: GroupAddressDto, hvacs: HvacDto[]): HvacReportRow[] {
   return hvacs.map((h) => {
     const ts: any = h.lastTemperatureState ?? {}
     const lastSeen = asString(ts.time)
@@ -36,6 +39,7 @@ function buildRows(address: GroupAddressDto, hvacs: HvacDto[]): HvacReportRow[] 
       category: asString((h as any).category),
       currentTemperature: asNumber(ts.currentTemperature),
       isActive: asBoolean(ts.isActive),
+      connectionType: deriveConnectionSource(null),
       status: deriveFreshness(lastSeen, HVAC_STALE_MS),
       lastSeen,
       createdAt: h.createdAt ?? null,
