@@ -9,8 +9,6 @@ import { cohortTrend, type OrderCohort } from './orderCohorts'
 /** Changes smaller than this (in percentage points) count as flat. */
 const FLAT_PP = 0.5
 
-const pct = (part: number, whole: number) => (whole > 0 ? Math.round((part / whole) * 100) : 0)
-
 function Delta({ pp, muted }: { pp: number | null; muted?: boolean }) {
   if (pp == null) return <span className="text-text-gray">—</span>
   const flat = Math.abs(pp) < FLAT_PP
@@ -52,8 +50,6 @@ export function OrderCohortTable({ cohorts, hasGroup, loading, maturingDays }: P
         weekStart: format(c.start, 'yyyy-MM-dd'),
         weekEnd: format(c.end, 'yyyy-MM-dd'),
         orders: c.orders,
-        fulfilled: c.fulfilled,
-        sparkiesShipped: c.sparkies,
         activated: hasGroup ? c.activated : '',
         activationRatePct: hasGroup && c.activationRate != null ? (c.activationRate * 100).toFixed(1) : '',
         deltaPp: hasGroup && c.deltaPp != null ? c.deltaPp.toFixed(1) : '',
@@ -118,8 +114,6 @@ export function OrderCohortTable({ cohorts, hasGroup, loading, maturingDays }: P
               <tr className="text-left text-11 uppercase tracking-wide text-text-gray">
                 <th className="py-2 pr-3 font-bold">{t('orders.cohortsWeek')}</th>
                 <th className="px-2 py-2 text-right font-bold">{t('orders.statTotal')}</th>
-                <th className="px-2 py-2 text-right font-bold">{t('orders.statFulfilled')}</th>
-                <th className="px-2 py-2 text-right font-bold">{t('orders.cohortsSparkies')}</th>
                 <th className="px-2 py-2 text-right font-bold">{t('orders.statActivated')}</th>
                 <th className="px-2 py-2 font-bold">{t('orders.cohortsActivationRate')}</th>
                 <th className="py-2 pl-2 text-right font-bold">{t('orders.cohortsDelta')}</th>
@@ -147,11 +141,6 @@ export function OrderCohortTable({ cohorts, hasGroup, loading, maturingDays }: P
                       )}
                     </td>
                     <td className="px-2 py-2 text-right font-mono tabular-nums">{c.orders}</td>
-                    <td className="whitespace-nowrap px-2 py-2 text-right font-mono tabular-nums">
-                      {c.fulfilled}
-                      {c.orders > 0 && <span className="ml-1 text-11 text-text-gray">{pct(c.fulfilled, c.orders)}%</span>}
-                    </td>
-                    <td className="px-2 py-2 text-right font-mono tabular-nums">{c.sparkies}</td>
                     <td className="px-2 py-2 text-right font-mono tabular-nums">{hasGroup ? c.activated : '—'}</td>
                     <td className="px-2 py-2">
                       {hasGroup && rate != null ? (

@@ -924,7 +924,6 @@
     "cohortsSubtitle": "Orders gegroepeerd per week waarin ze zijn aangemaakt. Weken die minder dan {{days}} dagen geleden eindigden, rijpen nog.",
     "cohortsWeek": "Cohortweek",
     "cohortsWeekShort": "W{{week}}",
-    "cohortsSparkies": "Sparkies verzonden",
     "cohortsActivationRate": "Activatiegraad",
     "cohortsDelta": "vs vorige week",
     "cohortsMaturing": "Rijpend",
