@@ -5,8 +5,7 @@ import { batteryControllerGetBatteriesForAddressV2 } from '@/api/generated/batte
 import { hvacControllerGetHvacsForAddressV2 } from '@/api/generated/hvacs/hvacs'
 import type { GroupAddressDto, GroupSolarInverterDto } from '@/api/generated/model'
 import { mapWithConcurrency } from '@/utils/concurrency'
-import { deriveFreshness } from '@/features/reports/reportFreshness'
-import { CLOUD_STALE_MS, LOCAL_STALE_MS } from '@/features/reports/reportSolarStatus'
+import { deriveProductionStatus } from '@/features/reports/reportSolarStatus'
 import { buildRows as buildChargerRows } from '@/features/reports/useAllChargersReport'
 import { buildRows as buildVehicleRows } from '@/features/reports/useAllVehiclesReport'
 import { buildRows as buildBatteryRows } from '@/features/reports/useAllBatteriesReport'
@@ -67,12 +66,18 @@ async function loadGroupInverters(groupUuid: string, signal: AbortSignal): Promi
     { signal },
   )
   return [...(first.results ?? []), ...rest.flat()].map((inv) => {
-    const source = inverterSource(inv)
     return {
       addressUuid: inv.addressUuid,
       category: 'inverter' as const,
-      source,
-      fresh: deriveFreshness(inv.lastDataAt, source === 'local' ? LOCAL_STALE_MS : CLOUD_STALE_MS) === 'connected',
+      source: inverterSource(inv),
+      // Same rule as the All Solar Inverters report: `lastDataAt` is Ampere's
+      // lastProductionState.time, and the stale threshold follows the
+      // steerable/live flags (1 min) vs not (8 h), not the integration.
+      fresh:
+        deriveProductionStatus(inv.lastDataAt ? { time: inv.lastDataAt } : null, {
+          isSteerable: inv.isSteerable,
+          liveDataSupported: inv.isLiveDataSupported,
+        }) === 'connected',
     }
   })
 }

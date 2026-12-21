@@ -935,6 +935,7 @@
     "statAssetConnected": "Asset gekoppeld",
     "funnelOfActivated": "{{pct}}% van geactiveerd",
     "assetsLabel": "Asset gekoppeld",
+    "assetsNotChecked": "Niet gecontroleerd",
     "assetsScope_inverters": "Alleen omvormers",
     "assetsScope_all": "Alle categorieën",
     "assetsSource_local": "Lokaal",
@@ -952,7 +953,7 @@
     "assetsCheckedAt": "Gecontroleerd {{time}}",
     "assetsCheckedAddresses_one": "{{count}} adres gecontroleerd per categorie",
     "assetsCheckedAddresses_other": "{{count}} adressen gecontroleerd per categorie",
-    "assetsRule": "Een geactiveerde Sparky telt mee als het adres een asset heeft dat recent data stuurde.",
+    "assetsRule": "Een geactiveerde Sparky telt mee als het adres een asset heeft dat recent data stuurde, met dezelfde koppelings- en versheidsregels als de apparaatrapporten.",
     "assetsFailed_one": "{{count}} request mislukt; die assets tellen niet mee.",
     "assetsFailed_other": "{{count}} requests mislukt; die assets tellen niet mee."
   },

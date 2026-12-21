@@ -935,6 +935,7 @@
     "statAssetConnected": "Asset connected",
     "funnelOfActivated": "{{pct}}% of activated",
     "assetsLabel": "Asset connected",
+    "assetsNotChecked": "Not checked",
     "assetsScope_inverters": "Inverters only",
     "assetsScope_all": "All categories",
     "assetsSource_local": "Local",
@@ -952,7 +953,7 @@
     "assetsCheckedAt": "Checked {{time}}",
     "assetsCheckedAddresses_one": "{{count}} address checked per category",
     "assetsCheckedAddresses_other": "{{count}} addresses checked per category",
-    "assetsRule": "An activated Sparky counts when its address has an asset that sent recent data.",
+    "assetsRule": "An activated Sparky counts when its address has an asset that sent recent data, using the same connection and freshness rules as the device reports.",
     "assetsFailed_one": "{{count}} request failed; those assets are not counted.",
     "assetsFailed_other": "{{count}} requests failed; those assets are not counted."
   },

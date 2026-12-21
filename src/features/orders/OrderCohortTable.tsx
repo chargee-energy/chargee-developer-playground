@@ -23,7 +23,7 @@ interface Props {
 /**
  * Weekly order cohorts (by created week) with activation, newest first, so a
  * rising or falling activation rate is visible week over week. Collapsed by
- * default; the header (with the trend badge) stays visible.
+ * default to a single slim row; the trend, CSV export and table sit behind it.
  */
 export function OrderCohortTable({ cohorts, hasGroup, loading, maturingDays, showConnected }: Props) {
   const { t } = useTranslation()
@@ -45,58 +45,60 @@ export function OrderCohortTable({ cohorts, hasGroup, loading, maturingDays, sho
     [cohorts, hasGroup, showConnected],
   )
 
-  const trendDir = trend == null ? null : Math.abs(trend.slopePpPerWeek) < FLAT_PP ? 'flat' : trend.slopePpPerWeek > 0 ? 'up' : 'down'
+  const trendDir =
+    trend == null ? null : Math.abs(trend.slopePpPerWeek) < FLAT_PP ? 'flat' : trend.slopePpPerWeek > 0 ? 'up' : 'down'
 
   return (
-    <div className="card p-5">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <button
-          type="button"
-          className="flex items-start gap-2 text-left"
-          onClick={() => setOpen((o) => !o)}
-          aria-expanded={open}
-        >
-          <ChevronDownIcon className={cn('mt-0.5 size-4 text-text-gray transition-transform', !open && '-rotate-90')} />
-          <span>
-            <span className="block text-11 font-bold uppercase tracking-wide text-text-gray">{t('orders.cohortsTitle')}</span>
-            <span className="mt-0.5 block text-12 text-text-gray">{t('orders.cohortsSubtitle', { days: maturingDays })}</span>
-          </span>
-        </button>
-        <div className="flex items-center gap-2">
-          {hasGroup && (
-            <div className="rounded-20 bg-light-purple-3 px-4 py-2" title={t('orders.cohortsTrendHint')}>
-              <div className="flex items-baseline gap-1">
-                {trend == null ? (
-                  <span className="text-lg font-extrabold text-dark-purple">—</span>
-                ) : (
-                  <span
-                    className={cn(
-                      'inline-flex items-center gap-1 text-lg font-extrabold tabular-nums',
-                      trendDir === 'up' ? 'text-green' : trendDir === 'down' ? 'text-red' : 'text-dark-purple',
-                    )}
-                  >
-                    {trendDir === 'up' ? (
-                      <ArrowUpRightIcon className="size-4" />
-                    ) : trendDir === 'down' ? (
-                      <ArrowDownRightIcon className="size-4" />
-                    ) : (
-                      <ArrowRightIcon className="size-4" />
-                    )}
-                    {trend.slopePpPerWeek > 0 ? '+' : ''}
-                    {trend.slopePpPerWeek.toFixed(1)} {t('orders.cohortsPpPerWeek')}
-                  </span>
-                )}
+    <div className={cn('card', open ? 'p-5' : 'px-5 py-3')}>
+      <button
+        type="button"
+        className="flex w-full items-center gap-2 text-left"
+        onClick={() => setOpen((o) => !o)}
+        aria-expanded={open}
+      >
+        <ChevronDownIcon className={cn('size-4 text-text-gray transition-transform', !open && '-rotate-90')} />
+        <span className="text-11 font-bold uppercase tracking-wide text-text-gray">{t('orders.cohortsTitle')}</span>
+      </button>
+
+      {open && (
+        <div className="mt-2 flex flex-wrap items-start justify-between gap-3">
+          <p className="text-12 text-text-gray">{t('orders.cohortsSubtitle', { days: maturingDays })}</p>
+          <div className="flex items-center gap-2">
+            {hasGroup && (
+              <div className="rounded-20 bg-light-purple-3 px-4 py-2" title={t('orders.cohortsTrendHint')}>
+                <div className="flex items-baseline gap-1">
+                  {trend == null ? (
+                    <span className="text-lg font-extrabold text-dark-purple">—</span>
+                  ) : (
+                    <span
+                      className={cn(
+                        'inline-flex items-center gap-1 text-lg font-extrabold tabular-nums',
+                        trendDir === 'up' ? 'text-green' : trendDir === 'down' ? 'text-red' : 'text-dark-purple',
+                      )}
+                    >
+                      {trendDir === 'up' ? (
+                        <ArrowUpRightIcon className="size-4" />
+                      ) : trendDir === 'down' ? (
+                        <ArrowDownRightIcon className="size-4" />
+                      ) : (
+                        <ArrowRightIcon className="size-4" />
+                      )}
+                      {trend.slopePpPerWeek > 0 ? '+' : ''}
+                      {trend.slopePpPerWeek.toFixed(1)} {t('orders.cohortsPpPerWeek')}
+                    </span>
+                  )}
+                </div>
+                <p className="text-11 font-semibold leading-tight text-dark-purple/70">
+                  {trend == null
+                    ? t('orders.cohortsTrendNotEnough')
+                    : t('orders.cohortsTrendLabel', { count: trend.cohorts })}
+                </p>
               </div>
-              <p className="text-11 font-semibold leading-tight text-dark-purple/70">
-                {trend == null
-                  ? t('orders.cohortsTrendNotEnough')
-                  : t('orders.cohortsTrendLabel', { count: trend.cohorts })}
-              </p>
-            </div>
-          )}
-          {open && <ExportCsvButton rows={csvRows} filename="order-cohorts-weekly.csv" />}
+            )}
+            <ExportCsvButton rows={csvRows} filename="order-cohorts-weekly.csv" />
+          </div>
         </div>
-      </div>
+      )}
 
       {!open ? null : loading ? (
         <p className="mt-3 py-6 text-center text-13 text-text-gray">{t('common.loading')}</p>
@@ -129,7 +131,9 @@ export function OrderCohortTable({ cohorts, hasGroup, loading, maturingDays, sho
                       {c.maturing && (
                         <span
                           className="ml-2 rounded-full bg-yellow/20 px-2 py-0.5 text-11 font-bold text-dark-blue"
-                          title={t('orders.cohortsMaturingHint', { days: maturingDays })}
+                          title={t('orders.cohortsMaturingHint', {
+                            days: maturingDays,
+                          })}
                         >
                           {t('orders.cohortsMaturing')}
                         </span>
@@ -149,9 +153,14 @@ export function OrderCohortTable({ cohorts, hasGroup, loading, maturingDays, sho
                       {hasGroup && rate != null ? (
                         <div className={cn('flex items-center gap-2', c.maturing && 'opacity-50')}>
                           <div className="h-2 w-24 overflow-hidden rounded-full bg-beige-2/60">
-                            <div className="h-full rounded-full bg-dark-purple" style={{ width: `${Math.round(rate * 100)}%` }} />
+                            <div
+                              className="h-full rounded-full bg-dark-purple"
+                              style={{ width: `${Math.round(rate * 100)}%` }}
+                            />
                           </div>
-                          <span className="font-mono font-semibold tabular-nums text-dark-blue">{Math.round(rate * 100)}%</span>
+                          <span className="font-mono font-semibold tabular-nums text-dark-blue">
+                            {Math.round(rate * 100)}%
+                          </span>
                         </div>
                       ) : (
                         <span className="text-text-gray">{hasGroup ? '—' : t('orders.funnelPickGroup')}</span>
