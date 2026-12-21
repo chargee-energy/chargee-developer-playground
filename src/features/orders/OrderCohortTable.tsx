@@ -59,11 +59,10 @@ export function OrderCohortTable({ cohorts, hasGroup, loading, maturingDays, cur
       </button>
 
       {open && (
-        <div className="mt-2 flex flex-wrap items-start justify-between gap-3">
+        <div className="mt-2">
           <p className="max-w-3xl text-12 text-text-gray">
             {t('orders.cohortsSubtitle', { days: maturingDays })} {t('orders.cohortsTimingNote')}
           </p>
-          <ExportCsvButton rows={csvRows} filename="order-cohorts-weekly.csv" />
         </div>
       )}
 
@@ -80,82 +79,89 @@ export function OrderCohortTable({ cohorts, hasGroup, loading, maturingDays, cur
       ) : cohorts.length === 0 ? (
         <p className="mt-3 py-6 text-center text-13 text-text-gray">{t('orders.empty')}</p>
       ) : (
-        <div className="mt-3 max-h-[28rem] overflow-auto">
-          <table className="w-full text-13">
-            <thead className="sticky top-0 bg-white">
-              <tr className="text-left text-11 uppercase tracking-wide text-text-gray">
-                <th className="py-2 pr-3 font-bold">{t('orders.cohortsWeek')}</th>
-                <th className="px-2 py-2 text-right font-bold">{t('orders.statTotal')}</th>
-                <th className="px-2 py-2 text-right font-bold">{t('orders.statActivated')}</th>
-                {showConnected && <th className="px-2 py-2 text-right font-bold">{t('orders.statAssetConnected')}</th>}
-                <th className="px-2 py-2 font-bold">{t('orders.cohortsActivationRate')}</th>
-                <th
-                  className="px-2 py-2 text-right font-bold"
-                  title={t('orders.cohortsWithinHint', { days: maturingDays })}
-                >
-                  {t('orders.cohortsWithin', { days: maturingDays })}
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {cohorts.map((c) => {
-                const rate = c.activationRate
-                return (
-                  <tr key={c.key} className={cn('border-t border-beige-2/60', c.orders === 0 && 'text-text-gray')}>
-                    <td className="whitespace-nowrap py-2 pr-3">
-                      <span className="font-semibold text-dark-blue">
-                        {t('orders.cohortsWeekShort', { week: c.isoWeek })}
-                      </span>{' '}
-                      <span className="text-text-gray">
-                        {format(c.start, 'd MMM')} – {format(c.end, 'd MMM yyyy')}
-                      </span>
-                      {c.maturing && (
-                        <span
-                          className="ml-2 rounded-full bg-yellow/20 px-2 py-0.5 text-11 font-bold text-dark-blue"
-                          title={t('orders.cohortsMaturingHint', {
-                            days: maturingDays,
-                          })}
-                        >
-                          {t('orders.cohortsMaturing')}
+        <>
+          <div className="mt-4 flex justify-end">
+            <ExportCsvButton rows={csvRows} filename="order-cohorts-weekly.csv" />
+          </div>
+          <div className="mt-2 max-h-[28rem] overflow-auto">
+            <table className="w-full text-13">
+              <thead className="sticky top-0 bg-white">
+                <tr className="text-left text-11 uppercase tracking-wide text-text-gray">
+                  <th className="py-2 pr-3 font-bold">{t('orders.cohortsWeek')}</th>
+                  <th className="px-2 py-2 text-right font-bold">{t('orders.statTotal')}</th>
+                  <th className="px-2 py-2 text-right font-bold">{t('orders.statActivated')}</th>
+                  {showConnected && (
+                    <th className="px-2 py-2 text-right font-bold">{t('orders.statAssetConnected')}</th>
+                  )}
+                  <th className="px-2 py-2 font-bold">{t('orders.cohortsActivationRate')}</th>
+                  <th
+                    className="px-2 py-2 text-right font-bold"
+                    title={t('orders.cohortsWithinHint', { days: maturingDays })}
+                  >
+                    {t('orders.cohortsWithin', { days: maturingDays })}
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {cohorts.map((c) => {
+                  const rate = c.activationRate
+                  return (
+                    <tr key={c.key} className={cn('border-t border-beige-2/60', c.orders === 0 && 'text-text-gray')}>
+                      <td className="whitespace-nowrap py-2 pr-3">
+                        <span className="font-semibold text-dark-blue">
+                          {t('orders.cohortsWeekShort', { week: c.isoWeek })}
+                        </span>{' '}
+                        <span className="text-text-gray">
+                          {format(c.start, 'd MMM')} – {format(c.end, 'd MMM yyyy')}
                         </span>
-                      )}
-                    </td>
-                    <td className="px-2 py-2 text-right font-mono tabular-nums">{c.orders}</td>
-                    <td className="px-2 py-2 text-right font-mono tabular-nums">{hasGroup ? c.activated : '—'}</td>
-                    {showConnected && (
-                      <td className="whitespace-nowrap px-2 py-2 text-right font-mono tabular-nums">
-                        {c.connected}
-                        {c.activated > 0 && (
-                          <span className="ml-1 text-11 text-text-gray">{pct(c.connected, c.activated)}%</span>
+                        {c.maturing && (
+                          <span
+                            className="ml-2 rounded-full bg-yellow/20 px-2 py-0.5 text-11 font-bold text-dark-blue"
+                            title={t('orders.cohortsMaturingHint', {
+                              days: maturingDays,
+                            })}
+                          >
+                            {t('orders.cohortsMaturing')}
+                          </span>
                         )}
                       </td>
-                    )}
-                    <td className="px-2 py-2">
-                      {hasGroup && rate != null ? (
-                        <div className={cn('flex items-center gap-2', c.maturing && 'opacity-50')}>
-                          <div className="h-2 w-24 overflow-hidden rounded-full bg-beige-2/60">
-                            <div
-                              className="h-full rounded-full bg-dark-purple"
-                              style={{ width: `${Math.round(rate * 100)}%` }}
-                            />
-                          </div>
-                          <span className="font-mono font-semibold tabular-nums text-dark-blue">
-                            {Math.round(rate * 100)}%
-                          </span>
-                        </div>
-                      ) : (
-                        <span className="text-text-gray">{hasGroup ? '—' : t('orders.funnelPickGroup')}</span>
+                      <td className="px-2 py-2 text-right font-mono tabular-nums">{c.orders}</td>
+                      <td className="px-2 py-2 text-right font-mono tabular-nums">{hasGroup ? c.activated : '—'}</td>
+                      {showConnected && (
+                        <td className="whitespace-nowrap px-2 py-2 text-right font-mono tabular-nums">
+                          {c.connected}
+                          {c.activated > 0 && (
+                            <span className="ml-1 text-11 text-text-gray">{pct(c.connected, c.activated)}%</span>
+                          )}
+                        </td>
                       )}
-                    </td>
-                    <td className="px-2 py-2 text-right font-mono tabular-nums">
-                      {hasGroup ? ratePct(c.windowRate) : '—'}
-                    </td>
-                  </tr>
-                )
-              })}
-            </tbody>
-          </table>
-        </div>
+                      <td className="px-2 py-2">
+                        {hasGroup && rate != null ? (
+                          <div className={cn('flex items-center gap-2', c.maturing && 'opacity-50')}>
+                            <div className="h-2 w-24 overflow-hidden rounded-full bg-beige-2/60">
+                              <div
+                                className="h-full rounded-full bg-dark-purple"
+                                style={{ width: `${Math.round(rate * 100)}%` }}
+                              />
+                            </div>
+                            <span className="font-mono font-semibold tabular-nums text-dark-blue">
+                              {Math.round(rate * 100)}%
+                            </span>
+                          </div>
+                        ) : (
+                          <span className="text-text-gray">{hasGroup ? '—' : t('orders.funnelPickGroup')}</span>
+                        )}
+                      </td>
+                      <td className="px-2 py-2 text-right font-mono tabular-nums">
+                        {hasGroup ? ratePct(c.windowRate) : '—'}
+                      </td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </div>
+        </>
       )}
     </div>
   )
