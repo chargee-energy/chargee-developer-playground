@@ -243,3 +243,153 @@ export function orderSearchText(order: Order): string {
   ]
   return parts.filter(Boolean).join(' ').toLowerCase()
 }
+
+// --- Create / resend ------------------------------------------------------
+/**
+ * Body of `POST /api/v1/orders` (CreateOrderDto). The Order API validates with
+ * `forbidNonWhitelisted`, so only these fields may be sent: any extra key
+ * (e.g. Monta's `isFlyer` on a line) rejects the whole request.
+ */
+export interface CreateOrderAddress {
+  firstName: string
+  lastName: string
+  street: string
+  houseNumber: string
+  houseNumberAddition?: string
+  postalCode: string
+  city: string
+  countryCode: string
+  emailAddress: string
+}
+
+export interface CreateOrderPayload {
+  webshopOrderId: string
+  origin: string
+  consumerDetails: {
+    deliveryAddress: CreateOrderAddress
+    invoiceAddress: CreateOrderAddress
+    b2b: boolean
+  }
+  lines: Array<{ sku: string; orderedQuantity: number }>
+}
+
+export interface CreateOrderResponse {
+  success: boolean
+  message: string
+  localOrderId: string
+  montaOrderId: string
+  webshopOrderId?: string
+}
+
+/** Creates a new order in Monta (ships for real) and stores it in the Order API. */
+export async function createOrder(payload: CreateOrderPayload): Promise<CreateOrderResponse> {
+  const { data } = await ORDER_AXIOS.post<CreateOrderResponse>('/api/v1/orders', payload)
+  return data
+}
+
+const str = (v: unknown) => (typeof v === 'string' ? v.trim() : v == null ? '' : String(v).trim())
+
+/** Copy only the whitelisted address fields, as trimmed strings. */
+export function toCreateOrderAddress(a?: Partial<OrderAddress> | null): CreateOrderAddress {
+  const out: CreateOrderAddress = {
+    firstName: str(a?.firstName),
+    lastName: str(a?.lastName),
+    street: str(a?.street),
+    houseNumber: str(a?.houseNumber),
+    postalCode: str(a?.postalCode),
+    city: str(a?.city),
+    countryCode: str(a?.countryCode).toUpperCase(),
+    emailAddress: str(a?.emailAddress),
+  }
+  const addition = str(a?.houseNumberAddition)
+  if (addition) out.houseNumberAddition = addition
+  return out
+}
+
+/**
+ * A fresh, unused webshop order ID for a resend of `base`: `<base>-R1`,
+ * `<base>-R2`, … skipping any already taken. An existing `-R<n>` suffix is
+ * stripped first so resending a resend continues the sequence.
+ */
+export function nextResendWebshopOrderId(base: string, taken: Set<string>): string {
+  const root = base.replace(/-R\d+$/, '')
+  for (let n = 1; ; n++) {
+    const id = `${root}-R${n}`
+    if (!taken.has(id)) return id
+  }
+}
+
+/**
+ * Builds a create-order payload that re-ships `order` to the same customer,
+ * taken from the stored webshop payload (`orderData`) and falling back to the
+ * Monta snapshot (orders discovered on or imported from Monta have no
+ * `orderData`). Lines fall back to one per shipped serial product.
+ */
+export function buildResendPayload(order: Order, webshopOrderId: string): CreateOrderPayload {
+  const od = order.orderData
+  const md = order.montaOrderData as
+    | (Order['montaOrderData'] & {
+        lines?: OrderLine[]
+        consumerDetails?: { deliveryAddress?: OrderAddress; invoiceAddress?: OrderAddress; b2b?: boolean }
+      })
+    | undefined
+  const delivery = od?.consumerDetails?.deliveryAddress ?? md?.consumerDetails?.deliveryAddress
+  const invoice = od?.consumerDetails?.invoiceAddress ?? md?.consumerDetails?.invoiceAddress ?? delivery
+
+  let lines = (od?.lines?.length ? od.lines : md?.lines ?? [])
+    .filter((l) => str(l?.sku))
+    .map((l) => ({ sku: str(l.sku), orderedQuantity: Math.max(1, Number(l.orderedQuantity) || 1) }))
+  if (lines.length === 0) {
+    const counts = new Map<string, number>()
+    for (const { product } of orderSerials(order)) counts.set(product, (counts.get(product) ?? 0) + 1)
+    lines = [...counts].map(([sku, orderedQuantity]) => ({ sku, orderedQuantity }))
+  }
+
+  return {
+    webshopOrderId,
+    origin: str(od?.origin) || str(md?.origin) || 'api',
+    consumerDetails: {
+      deliveryAddress: toCreateOrderAddress(delivery),
+      invoiceAddress: toCreateOrderAddress(invoice),
+      b2b: Boolean(od?.consumerDetails?.b2b ?? md?.consumerDetails?.b2b ?? false),
+    },
+    lines,
+  }
+}
+
+/**
+ * A fresh webshop order ID for a manually created order:
+ * `MANUAL-<yyyymmdd>-1`, `-2`, … skipping any already taken.
+ */
+export function nextManualWebshopOrderId(taken: Set<string>, now = new Date()): string {
+  const day = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}`
+  for (let n = 1; ; n++) {
+    const id = `MANUAL-${day}-${n}`
+    if (!taken.has(id)) return id
+  }
+}
+
+/** An empty create-order payload, with one line for `sku` (if given). */
+export function buildNewOrderPayload(webshopOrderId: string, sku = ''): CreateOrderPayload {
+  const empty = toCreateOrderAddress(null)
+  return {
+    webshopOrderId,
+    origin: 'api',
+    consumerDetails: { deliveryAddress: { ...empty, countryCode: 'NL' }, invoiceAddress: { ...empty, countryCode: 'NL' }, b2b: false },
+    lines: [{ sku, orderedQuantity: 1 }],
+  }
+}
+
+/** SKUs seen on existing orders, most used first, for suggestions in the order form. */
+export function knownSkus(orders: Order[]): string[] {
+  const counts = new Map<string, number>()
+  for (const o of orders) {
+    const md = o.montaOrderData as { lines?: OrderLine[] } | undefined
+    const lines = o.orderData?.lines?.length ? o.orderData.lines : (md?.lines ?? [])
+    for (const l of lines) {
+      const sku = str(l?.sku)
+      if (sku) counts.set(sku, (counts.get(sku) ?? 0) + 1)
+    }
+  }
+  return [...counts].sort((a, b) => b[1] - a[1]).map(([sku]) => sku)
+}
