@@ -433,7 +433,8 @@ export const API_ENDPOINTS: ApiEndpoint[] = [
     "tag": "Smart Meters",
     "summary": "Get the delivery forecast for a date of a smart meter",
     "queryExample": {
-      "date": ""
+      "date": "",
+      "forecast_type": ""
     }
   },
   {
@@ -509,7 +510,8 @@ export const API_ENDPOINTS: ApiEndpoint[] = [
     "tag": "Smart Meters",
     "summary": "Get the return forecast for a date of a smart meter",
     "queryExample": {
-      "date": ""
+      "date": "",
+      "forecast_type": ""
     }
   },
   {

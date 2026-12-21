@@ -40,4 +40,8 @@ export type SmartMetersForecastControllerGetDeliveryForecastForSmartMeterV2Param
  * @pattern ^\d{4}-\d{2}-\d{2}$
  */
 date: string;
+/**
+ * Optional forecast type to filter by (e.g. smart_meter_hindcast_15min_900). Omit to return all forecast types, matching prior behavior.
+ */
+forecast_type?: string;
 };
