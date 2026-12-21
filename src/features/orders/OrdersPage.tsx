@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
@@ -18,6 +18,7 @@ import { Spinner } from '@/components/common/Spinner'
 import { ExportCsvButton } from '@/components/common/ExportCsvButton'
 import { useOrderAuthStore } from '@/store/orderAuth'
 import { useContextStore } from '@/store/context'
+import { useCanLookupAddresses } from '@/store/auth'
 import { useGroupAddresses } from '@/hooks/useGroupAddresses'
 import {
   getAllOrders,
@@ -42,6 +43,9 @@ import { useAssetCheck } from './useAssetCheck'
 import { ASSET_SOURCES, connectedAddressUuids, type AssetScope, type AssetSource } from './assetConnections'
 import { OrderDateRangeFilter } from './OrderDateRangeFilter'
 import { filterByCreatedAt, type OrderDateRange } from './orderDateRange'
+import { ActivationSourceBar, type ActivationMode } from './ActivationSourceBar'
+import { useSparkyLookup } from './useSparkyLookup'
+import { addressFromLookup } from './sparkyLookup'
 
 const PAGE_SIZE = 20
 const STALE_DAYS = 5
@@ -87,18 +91,54 @@ export function OrdersPage() {
   // created within the selected date range.
   const orders = useMemo(() => filterByCreatedAt(allOrders, dateRange), [allOrders, dateRange])
 
-  // Map each Ampere group serial/box-code → its address, so a shipped serial
-  // can be flagged as activated and linked straight to its Ampere address.
-  const { addresses } = useGroupAddresses(groupUuid, connected && !!groupUuid)
+  // --- Activation source ---
+  // Group: a shipped serial is activated when it shows up in the selected
+  // group's addresses. Sparky lookup (Admin/Support only): for Sparkies outside
+  // any group, each box code is looked up in Ampere on demand.
+  const canLookup = useCanLookupAddresses()
+  const [modePref, setModePref] = useState<ActivationMode | null>(null)
+  const mode: ActivationMode = canLookup ? (modePref ?? (groupUuid ? 'group' : 'lookup')) : 'group'
+  // Lookups cost one request per Sparky, so entering lookup mode narrows an
+  // "all time" range to the last 30 days (widen it to look up more).
+  const prevMode = useRef<ActivationMode>('group')
+  useEffect(() => {
+    if (mode === 'lookup' && prevMode.current !== 'lookup')
+      setDateRange((r) => (r.preset === 'all' ? { ...r, preset: 'last30' } : r))
+    prevMode.current = mode
+  }, [mode])
+
+  const lookup = useSparkyLookup()
+  const rangeBoxCodes = useMemo(
+    () => orders.filter((o) => o.status === 'fulfilled').flatMap((o) => orderSerials(o).map((s) => s.serial)),
+    [orders],
+  )
+  const { coverage: lookupCoverageOf } = lookup
+  const lookupCoverage = useMemo(() => lookupCoverageOf(rangeBoxCodes), [lookupCoverageOf, rangeBoxCodes])
+
+  // Map each serial/box-code → its Ampere address, so a shipped serial can be
+  // flagged as activated and linked straight to its Ampere address.
+  const { addresses } = useGroupAddresses(groupUuid, connected && !!groupUuid && mode === 'group')
   const addressBySerial = useMemo(() => {
     const m = new Map<string, GroupAddressDto>()
+    if (mode === 'lookup') {
+      for (const entry of Object.values(lookup.entries)) {
+        if (!entry.linked) continue
+        const a = addressFromLookup(entry)
+        m.set(norm(entry.boxCode), a)
+        if (entry.sparky.serialNumber) m.set(norm(entry.sparky.serialNumber), a)
+      }
+      return m
+    }
     for (const a of addresses) {
       if (a.sparky?.boxCode) m.set(norm(formatBoxCode(a.sparky.boxCode)), a)
       if (a.sparky?.serialNumber) m.set(norm(a.sparky.serialNumber), a)
       if (a.flint?.serialNumber) m.set(norm(a.flint.serialNumber), a)
     }
     return m
-  }, [addresses])
+  }, [mode, addresses, lookup.entries])
+  // Activation figures need a group, or every shipped Sparky in range looked up.
+  const hasActivation = mode === 'group' ? !!groupUuid : lookupCoverage.unseen.length === 0
+  const pickHint = mode === 'lookup' ? t('orders.lookupNeeded') : undefined
   const activated = useMemo(() => new Set(addressBySerial.keys()), [addressBySerial])
   // When each serial was activated: the Sparky's link to its address (the
   // address's creation for a Flint, which has no link time of its own).
@@ -124,7 +164,7 @@ export function OrdersPage() {
     }
     return [...byUuid.values()]
   }, [allOrders, addressBySerial])
-  const assetCheck = useAssetCheck(groupUuid)
+  const assetCheck = useAssetCheck(groupUuid, mode === 'lookup')
   const [assetScope, setAssetScope] = useState<AssetScope>('inverters')
   const [assetSources, setAssetSources] = useState<Set<AssetSource>>(() => new Set(ASSET_SOURCES))
   const toggleAssetSource = (source: AssetSource) =>
@@ -334,8 +374,27 @@ export function OrdersPage() {
       {/* Analytics funnel: order → fulfilled → activated */}
       <OrderDateRangeFilter range={dateRange} onChange={setDateRange} />
 
+      {canLookup && (
+        <ActivationSourceBar
+          mode={mode}
+          onModeChange={setModePref}
+          total={new Set(rangeBoxCodes.map(norm)).size}
+          unseen={lookupCoverage.unseen.length}
+          notLinked={lookupCoverage.notLinked.length}
+          status={lookup.status}
+          progress={lookup.progress}
+          failed={lookup.failed}
+          error={lookup.error}
+          checkedAt={lookup.checkedAt}
+          onLookup={(recheck) => lookup.run(rangeBoxCodes, recheck)}
+          onCancel={lookup.cancel}
+        />
+      )}
+
       <AssetConnectionControls
-        hasGroup={!!groupUuid}
+        hasGroup={hasActivation}
+        perAddressInverters={mode === 'lookup'}
+        unavailableHint={mode === 'lookup' ? t('orders.lookupNeededAssets') : undefined}
         addressCount={activatedAddresses.length}
         scope={assetScope}
         onScopeChange={setAssetScope}
@@ -349,15 +408,16 @@ export function OrdersPage() {
         onCancel={assetCheck.cancel}
       />
 
-      <OrdersFunnel stats={stats} hasGroup={!!groupUuid} loading={ordersQuery.isLoading} />
+      <OrdersFunnel stats={stats} hasGroup={hasActivation} pickHint={pickHint} loading={ordersQuery.isLoading} />
 
       <OrderCohortTable
         cohorts={cohorts}
-        hasGroup={!!groupUuid}
+        hasGroup={hasActivation}
+        pickHint={pickHint}
         loading={ordersQuery.isLoading}
         maturingDays={COHORT_MATURING_DAYS}
         curves={activationCurves}
-        showConnected={!!groupUuid && connectedSerials != null}
+        showConnected={hasActivation && connectedSerials != null}
       />
 
       {/* Search + filters */}
@@ -375,7 +435,7 @@ export function OrdersPage() {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {(['all', 'fulfilled', 'pending', 'activated', 'stale'] as const).map((key) => {
-            const disabled = (key === 'activated' || key === 'stale') && !groupUuid
+            const disabled = (key === 'activated' || key === 'stale') && !hasActivation
             const active = filter === key
             return (
               <button
@@ -390,7 +450,7 @@ export function OrdersPage() {
                     : 'border border-beige-2 bg-white text-text-gray hover:bg-light-purple-3 hover:text-dark-purple',
                   disabled && 'cursor-not-allowed opacity-40 hover:bg-white hover:text-text-gray',
                 )}
-                title={disabled ? t('orders.funnelPickGroup') : undefined}
+                title={disabled ? (pickHint ?? t('orders.funnelPickGroup')) : undefined}
               >
                 {t(`orders.filter_${key}`)}
                 <span className={cn('text-11 font-bold', active ? 'text-white/80' : 'text-text-gray')}>
@@ -417,7 +477,7 @@ export function OrdersPage() {
               key={order.id}
               order={order}
               activated={activated}
-              hasGroup={!!groupUuid}
+              hasGroup={hasActivation}
               onOpen={() => setSelected(order)}
               onJump={jumpToAddress}
             />
@@ -430,7 +490,7 @@ export function OrdersPage() {
         order={selected}
         onClose={() => setSelected(null)}
         activated={activated}
-        hasGroup={!!groupUuid}
+        hasGroup={hasActivation}
         onJump={jumpToAddress}
       />
     </div>

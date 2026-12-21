@@ -4,11 +4,22 @@ import { ArrowPathIcon, BoltIcon, ChevronDownIcon, ExclamationTriangleIcon } fro
 import { Spinner } from '@/components/common/Spinner'
 import { fmtDateTime } from '@/utils/format'
 import { cn } from '@/utils/cn'
-import { ASSET_SOURCES, type AssetCheckResult, type AssetScope, type AssetSource } from './assetConnections'
+import {
+  ASSET_SOURCES,
+  assetCheckRequests,
+  type AssetCheckResult,
+  type AssetScope,
+  type AssetSource,
+} from './assetConnections'
 import type { AssetCheckStatus } from './useAssetCheck'
 
 interface Props {
+  /** Whether a check can run (a group, or Sparky lookup results). */
   hasGroup: boolean
+  /** No group: inverters are checked with one request per address (Sparky lookup mode). */
+  perAddressInverters?: boolean
+  /** Shown when a check can't run yet. */
+  unavailableHint?: string
   /** Activated addresses the check would cover. */
   addressCount: number
   scope: AssetScope
@@ -39,6 +50,8 @@ const chip = (active: boolean, disabled?: boolean) =>
  */
 export function AssetConnectionControls({
   hasGroup,
+  perAddressInverters = false,
+  unavailableHint,
   addressCount,
   scope,
   onScopeChange,
@@ -129,7 +142,7 @@ export function AssetConnectionControls({
                   type="button"
                   className={covered ? 'btn-ghost' : 'btn-primary'}
                   disabled={!hasGroup || addressCount === 0}
-                  title={!hasGroup ? t('orders.funnelPickGroup') : undefined}
+                  title={!hasGroup ? (unavailableHint ?? t('orders.funnelPickGroup')) : undefined}
                   onClick={onCheck}
                 >
                   {covered && <ArrowPathIcon className="size-4" />}
@@ -141,7 +154,7 @@ export function AssetConnectionControls({
 
           <p className="text-12 text-text-gray">
             {!hasGroup
-              ? t('orders.assetsPickGroup')
+              ? (unavailableHint ?? t('orders.assetsPickGroup'))
               : covered
                 ? t('orders.assetsCheckedAt', {
                     time: fmtDateTime(result!.checkedAt),
@@ -150,10 +163,12 @@ export function AssetConnectionControls({
                     ? ` · ${t('orders.assetsCheckedAddresses', { count: result!.addressesChecked })}`
                     : '')
                 : scope === 'inverters'
-                  ? t('orders.assetsCostInverters', { count: addressCount })
+                  ? perAddressInverters
+                    ? t('orders.assetsCostInvertersPerAddress', { count: addressCount, requests: addressCount })
+                    : t('orders.assetsCostInverters', { count: addressCount })
                   : t('orders.assetsCostAll', {
                       count: addressCount,
-                      requests: addressCount * 4,
+                      requests: assetCheckRequests(!perAddressInverters, addressCount, 'all'),
                     })}{' '}
             {t('orders.assetsRule')}
           </p>

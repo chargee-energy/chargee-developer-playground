@@ -12,7 +12,10 @@ const ratePct = (r: number | null) => (r == null ? '—' : `${Math.round(r * 100
 
 interface Props {
   cohorts: OrderCohort[]
+  /** Whether activation data is available (a group, or Sparky lookups). */
   hasGroup: boolean
+  /** Shown instead of activation figures when they aren't available. */
+  pickHint?: string
   loading?: boolean
   maturingDays: number
   /** Activation curves per order month, shown when the card is open. */
@@ -26,7 +29,7 @@ interface Props {
  * Collapsed by default to one slim row; opened, it shows activation curves
  * per order month and the weekly table.
  */
-export function OrderCohortTable({ cohorts, hasGroup, loading, maturingDays, curves, showConnected }: Props) {
+export function OrderCohortTable({ cohorts, hasGroup, pickHint, loading, maturingDays, curves, showConnected }: Props) {
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
 
@@ -149,7 +152,7 @@ export function OrderCohortTable({ cohorts, hasGroup, loading, maturingDays, cur
                             </span>
                           </div>
                         ) : (
-                          <span className="text-text-gray">{hasGroup ? '—' : t('orders.funnelPickGroup')}</span>
+                          <span className="text-text-gray">{hasGroup ? '—' : (pickHint ?? t('orders.funnelPickGroup'))}</span>
                         )}
                       </td>
                       <td className="px-2 py-2 text-right font-mono tabular-nums">

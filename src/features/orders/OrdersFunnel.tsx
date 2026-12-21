@@ -28,7 +28,10 @@ const GAP = 16
 
 interface Props {
   stats: OrderStats
+  /** Whether activation data is available (a group, or Sparky lookups). */
   hasGroup: boolean
+  /** Shown instead of activation figures when they aren't available. */
+  pickHint?: string
   loading?: boolean
 }
 
@@ -38,7 +41,7 @@ interface Props {
  * look; precise figures sit underneath. Not-activated and pending are surfaced
  * as secondary stats, and the activation rate as a callout.
  */
-export function OrdersFunnel({ stats, hasGroup, loading }: Props) {
+export function OrdersFunnel({ stats, hasGroup, pickHint, loading }: Props) {
   const { t } = useTranslation()
   const { total, pending, fulfilled, sparkies, activated, stale, connected } = stats
   const notActivated = Math.max(0, sparkies - activated)
@@ -62,7 +65,7 @@ export function OrdersFunnel({ stats, hasGroup, loading }: Props) {
       key: 'activated',
       label: t('orders.statActivated'),
       value: hasGroup ? activated : null,
-      caption: hasGroup ? t('orders.funnelOfFulfilled', { pct: pct(activated, sparkies) }) : t('orders.funnelPickGroup'),
+      caption: hasGroup ? t('orders.funnelOfFulfilled', { pct: pct(activated, sparkies) }) : (pickHint ?? t('orders.funnelPickGroup')),
       color: '#8A6FE8',
     },
     ...(hasGroup && connected != null

@@ -1,4 +1,5 @@
 import { chargerControllerGetChargersForAddressV2 } from '@/api/generated/chargers/chargers'
+import { solarInvertersControllerListV2 } from '@/api/generated/solar-inverters/solar-inverters'
 import { vehicleControllerGetVehiclesForAddressV2 } from '@/api/generated/vehicles/vehicles'
 import { batteryControllerGetBatteriesForAddressV2 } from '@/api/generated/batteries/batteries'
 import { hvacControllerGetHvacsForAddressV2 } from '@/api/generated/hvacs/hvacs'
@@ -56,21 +57,21 @@ async function loadInverterAssets(groupUuid: string, signal: AbortSignal): Promi
 const ADDRESS_CONCURRENCY = 4
 const STAGGER_MS = 60
 
-type Task = { address: GroupAddressDto; category: Exclude<AssetCategory, 'inverter'> }
+type Task = { address: GroupAddressDto; category: AssetCategory }
 
 /**
- * Chargers, EVs, batteries and HVAC for each address — no group endpoint exists
- * for these yet, so it is one request per address per category. Rows, sources
- * and freshness come straight from the device reports' row builders.
+ * Per-address device calls, one request per address per category: always for
+ * chargers, EVs, batteries and HVAC (no group endpoint exists for those yet),
+ * and for inverters too when there is no group. Rows, sources and freshness
+ * come from the same rules as the device reports.
  */
-async function loadOtherAssets(
+async function loadPerAddressAssets(
   addresses: GroupAddressDto[],
+  categories: AssetCategory[],
   signal: AbortSignal,
   onProgress?: (done: number, total: number) => void,
 ): Promise<{ assets: ConnectedAsset[]; failed: number }> {
-  const tasks: Task[] = addresses.flatMap((address) =>
-    (['charger', 'vehicle', 'battery', 'hvac'] as const).map((category) => ({ address, category })),
-  )
+  const tasks: Task[] = addresses.flatMap((address) => categories.map((category) => ({ address, category })))
   let failed = 0
   const perTask = await mapWithConcurrency(
     tasks,
@@ -79,6 +80,16 @@ async function loadOtherAssets(
       try {
         const base = { addressUuid: address.uuid, category }
         switch (category) {
+          case 'inverter': {
+            // Per-address inverters don't say local vs cloud integration, so
+            // Chargee cloud can't be told apart here (it reads as local).
+            const res = await solarInvertersControllerListV2(address.uuid, undefined, signal)
+            return (res.results ?? []).map((inv) => ({
+              ...base,
+              source: deriveConnectionSource(inv.info),
+              fresh: deriveProductionStatus(inv.lastProductionState, inv.info) === 'connected',
+            }))
+          }
           case 'charger': {
             const res = await chargerControllerGetChargersForAddressV2(address.uuid, undefined, signal)
             return buildChargerRows(address, res.results ?? []).map((r) => ({
@@ -89,15 +100,27 @@ async function loadOtherAssets(
           }
           case 'vehicle': {
             const res = await vehicleControllerGetVehiclesForAddressV2(address.uuid, undefined, signal)
-            return buildVehicleRows(address, res.results ?? []).map((r) => ({ ...base, source: r.connectionType, fresh: r.status === 'connected' }))
+            return buildVehicleRows(address, res.results ?? []).map((r) => ({
+              ...base,
+              source: r.connectionType,
+              fresh: r.status === 'connected',
+            }))
           }
           case 'battery': {
             const res = await batteryControllerGetBatteriesForAddressV2(address.uuid, undefined, signal)
-            return buildBatteryRows(address, res.results ?? []).map((r) => ({ ...base, source: r.connectionType, fresh: r.status === 'connected' }))
+            return buildBatteryRows(address, res.results ?? []).map((r) => ({
+              ...base,
+              source: r.connectionType,
+              fresh: r.status === 'connected',
+            }))
           }
           case 'hvac': {
             const res = await hvacControllerGetHvacsForAddressV2(address.uuid, undefined, signal)
-            return buildHvacRows(address, res.results ?? []).map((r) => ({ ...base, source: r.connectionType, fresh: r.status === 'connected' }))
+            return buildHvacRows(address, res.results ?? []).map((r) => ({
+              ...base,
+              source: r.connectionType,
+              fresh: r.status === 'connected',
+            }))
           }
         }
       } catch (err) {
@@ -111,29 +134,43 @@ async function loadOtherAssets(
   return { assets: perTask.flat(), failed }
 }
 
+const OTHER_CATEGORIES: AssetCategory[] = ['charger', 'vehicle', 'battery', 'hvac']
+
+/** Requests a check costs: per-address calls, plus the one group call for inverters when there is a group. */
+export function assetCheckRequests(hasGroup: boolean, addressCount: number, scope: AssetScope): number {
+  const perAddress = (hasGroup ? 0 : 1) + (scope === 'all' ? OTHER_CATEGORIES.length : 0)
+  return addressCount * perAddress
+}
+
 /**
- * Loads connected assets for the activated addresses. Inverters always come
- * from the single group call; the `all` scope adds the per-address calls,
- * limited to `addresses` (the activated ones) to keep the load down.
+ * Loads connected assets for the activated addresses. With a group, inverters
+ * come from the single group call; without one (Sparky lookup mode) they are
+ * one request per address. The `all` scope adds the other categories per
+ * address. Only `addresses` (the activated ones) are checked.
  */
 export async function checkConnectedAssets(
-  groupUuid: string,
+  groupUuid: string | null,
   addresses: GroupAddressDto[],
   scope: AssetScope,
   signal: AbortSignal,
   onProgress?: (done: number, total: number) => void,
 ): Promise<AssetCheckResult> {
   const wanted = new Set(addresses.map((a) => a.uuid))
-  const inverters = (await loadInverterAssets(groupUuid, signal)).filter((a) => wanted.has(a.addressUuid))
-  if (scope === 'inverters') {
-    return { scope, assets: inverters, addressesChecked: 0, failedRequests: 0, checkedAt: new Date().toISOString() }
-  }
-  const other = await loadOtherAssets(addresses, signal, onProgress)
+  const inverters = groupUuid
+    ? (await loadInverterAssets(groupUuid, signal)).filter((a) => wanted.has(a.addressUuid))
+    : []
+  const categories = [
+    ...(groupUuid ? [] : (['inverter'] as AssetCategory[])),
+    ...(scope === 'all' ? OTHER_CATEGORIES : []),
+  ]
+  const perAddress = categories.length
+    ? await loadPerAddressAssets(addresses, categories, signal, onProgress)
+    : { assets: [], failed: 0 }
   return {
     scope,
-    assets: [...inverters, ...other.assets],
-    addressesChecked: addresses.length,
-    failedRequests: other.failed,
+    assets: [...inverters, ...perAddress.assets],
+    addressesChecked: categories.length ? addresses.length : 0,
+    failedRequests: perAddress.failed,
     checkedAt: new Date().toISOString(),
   }
 }
