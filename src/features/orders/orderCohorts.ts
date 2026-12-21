@@ -3,8 +3,6 @@ import { orderSerials, type Order } from '@/api/orderClient'
 
 const norm = (s: string) => s.trim().toUpperCase()
 const DAY = 24 * 60 * 60 * 1000
-/** Weeks pooled into the rolling rate. */
-export const ROLLING_WEEKS = 4
 
 /**
  * When an order's Sparkies shipped: its fulfilled date, or its created date
@@ -43,15 +41,9 @@ export interface OrderCohort {
   /** withinWindow / sparkies (0–1); null until the cohort is window-mature or when nothing shipped. */
   windowRate: number | null
   /**
-   * Pooled window rate over the 4 calendar weeks ending with this one (only
-   * window-mature weeks count): smooths week-to-week noise. Null when this
-   * week isn't window-mature or nothing shipped in the 4 weeks.
-   */
-  rollingRate: number | null
-  /**
    * The cohort is too recent to judge: customers are still receiving and
    * installing their Sparky, so its rate naturally reads low. Maturing cohorts
-   * are shown but left out of the trend.
+   * are shown dimmed.
    */
   maturing: boolean
 }
@@ -60,8 +52,7 @@ export interface OrderCohort {
  * Buckets orders into ISO-week cohorts (Monday start) by `createdAt` and
  * computes order → fulfilled → activated figures for each, newest first.
  * With `activatedAt` (activation time per normalized serial) it also counts
- * the Sparkies activated within `windowDays` of shipping, and a pooled
- * rolling rate over the last 4 weeks.
+ * the Sparkies activated within `windowDays` of shipping.
  * Weeks without orders between the first and last cohort are included as
  * empty rows so gaps are visible.
  */
@@ -108,7 +99,6 @@ export function buildWeeklyCohorts(
         withinWindow: 0,
         windowMature: true,
         windowRate: null,
-        rollingRate: null,
         maturing: false,
       }
       byKey.set(key, c)
@@ -160,49 +150,7 @@ export function buildWeeklyCohorts(
     c.maturing = c.end.getTime() > maturingFrom
     c.windowRate = c.windowMature && c.sparkies > 0 ? c.withinWindow / c.sparkies : null
   }
-  // Oldest first here, so the window is this week and the 3 before it (weeks are contiguous).
-  cohorts.forEach((c, i) => {
-    if (!c.windowMature) return
-    let within = 0
-    let shipped = 0
-    for (const w of cohorts.slice(Math.max(0, i - ROLLING_WEEKS + 1), i + 1)) {
-      if (!w.windowMature) continue
-      within += w.withinWindow
-      shipped += w.sparkies
-    }
-    c.rollingRate = shipped > 0 ? within / shipped : null
-  })
-
   return cohorts.reverse()
-}
-
-export interface RollingTrend {
-  /** Rolling rate (0–1) per window-mature week, oldest first, for the sparkline. */
-  points: { key: string; isoWeek: number; start: Date; rate: number }[]
-  /** Latest rolling rate (0–1). */
-  current: number
-  /** Rolling rate 4 weeks earlier (0–1), when there is one. */
-  previous: number | null
-}
-
-/**
- * The rolling within-window rate over the last `lastN` window-mature weeks,
- * with the latest value and the one 4 weeks before it (a non-overlapping
- * window). Null when no week has a rolling rate yet.
- */
-export function rollingTrend(cohorts: OrderCohort[], lastN = 16): RollingTrend | null {
-  const withRate = cohorts.filter((c) => c.rollingRate != null) // newest first
-  if (withRate.length === 0) return null
-  const latest = withRate[0]
-  const prevWeek = cohorts.find((c) => c.start.getTime() === latest.start.getTime() - ROLLING_WEEKS * 7 * DAY)
-  return {
-    points: withRate
-      .slice(0, lastN)
-      .reverse()
-      .map((c) => ({ key: c.key, isoWeek: c.isoWeek, start: c.start, rate: c.rollingRate as number })),
-    current: latest.rollingRate as number,
-    previous: prevWeek?.rollingRate ?? null,
-  }
 }
 
 export interface ActivationCurve {

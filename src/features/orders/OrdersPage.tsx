@@ -46,7 +46,7 @@ import { filterByCreatedAt, type OrderDateRange } from './orderDateRange'
 const PAGE_SIZE = 20
 const STALE_DAYS = 5
 const STALE_MS = STALE_DAYS * 24 * 60 * 60 * 1000
-/** Cohort weeks that ended less than this long ago are still maturing (left out of the trend). */
+/** Cohort weeks that ended less than this long ago are still maturing; also the activation window in days. */
 const COHORT_MATURING_DAYS = 14
 const norm = (s: string) => s.trim().toUpperCase()
 
