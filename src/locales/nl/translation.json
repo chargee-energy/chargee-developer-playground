@@ -919,7 +919,21 @@
     "dateRange_thisMonth": "Deze maand",
     "dateRange_lastMonth": "Vorige maand",
     "dateRange_last30": "Laatste 30 dagen",
-    "dateRange_custom": "Aangepast bereik"
+    "dateRange_custom": "Aangepast bereik",
+    "cohortsTitle": "Wekelijkse activatiecohorten",
+    "cohortsSubtitle": "Orders gegroepeerd per week waarin ze zijn aangemaakt. Weken die minder dan {{days}} dagen geleden eindigden, rijpen nog.",
+    "cohortsWeek": "Cohortweek",
+    "cohortsWeekShort": "W{{week}}",
+    "cohortsSparkies": "Sparkies verzonden",
+    "cohortsActivationRate": "Activatiegraad",
+    "cohortsDelta": "vs vorige week",
+    "cohortsMaturing": "Rijpend",
+    "cohortsMaturingHint": "Deze week eindigde minder dan {{days}} dagen geleden, dus klanten zijn mogelijk nog aan het installeren. De graad wordt getoond maar telt niet mee in de trend.",
+    "cohortsPpPerWeek": "pp/wk",
+    "cohortsTrendLabel_one": "Trend over de laatste {{count}} rijpe week",
+    "cohortsTrendLabel_other": "Trend over de laatste {{count}} rijpe weken",
+    "cohortsTrendNotEnough": "Trend vereist 3+ rijpe weken",
+    "cohortsTrendHint": "Kleinste-kwadratenhelling van de activatiegraad over maximaal 8 recente rijpe weken, in procentpunten per week."
   },
   "console": {
     "title": "API Console",

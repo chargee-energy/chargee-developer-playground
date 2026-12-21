@@ -35,12 +35,16 @@ import { formatBoxCode } from '@/utils/sparky'
 import { StatusChip } from './StatusChip'
 import { OrderDetailDrawer } from './OrderDetailDrawer'
 import { OrdersFunnel } from './OrdersFunnel'
+import { OrderCohortTable } from './OrderCohortTable'
+import { buildWeeklyCohorts } from './orderCohorts'
 import { OrderDateRangeFilter } from './OrderDateRangeFilter'
 import { filterByCreatedAt, type OrderDateRange } from './orderDateRange'
 
 const PAGE_SIZE = 20
 const STALE_DAYS = 5
 const STALE_MS = STALE_DAYS * 24 * 60 * 60 * 1000
+/** Cohort weeks that ended less than this long ago are still maturing (left out of the trend). */
+const COHORT_MATURING_DAYS = 14
 const norm = (s: string) => s.trim().toUpperCase()
 
 type OrderFilter = 'all' | 'fulfilled' | 'pending' | 'activated' | 'stale'
@@ -112,6 +116,12 @@ export function OrdersPage() {
       stale,
     }
   }, [orders, activated])
+
+  // Weekly created-date cohorts over the same (date-filtered) order set.
+  const cohorts = useMemo(
+    () => buildWeeklyCohorts(orders, activated, { maturingDays: COHORT_MATURING_DAYS }),
+    [orders, activated],
+  )
 
   const jumpToAddress = (serial: string) => {
     const rec = addressBySerial.get(norm(serial))
@@ -264,6 +274,13 @@ export function OrdersPage() {
       <OrderDateRangeFilter range={dateRange} onChange={setDateRange} />
 
       <OrdersFunnel stats={stats} hasGroup={!!groupUuid} loading={ordersQuery.isLoading} />
+
+      <OrderCohortTable
+        cohorts={cohorts}
+        hasGroup={!!groupUuid}
+        loading={ordersQuery.isLoading}
+        maturingDays={COHORT_MATURING_DAYS}
+      />
 
       {/* Search + filters */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">

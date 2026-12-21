@@ -919,7 +919,21 @@
     "dateRange_thisMonth": "This month",
     "dateRange_lastMonth": "Last month",
     "dateRange_last30": "Last 30 days",
-    "dateRange_custom": "Custom range"
+    "dateRange_custom": "Custom range",
+    "cohortsTitle": "Weekly activation cohorts",
+    "cohortsSubtitle": "Orders grouped by the week they were created. Weeks that ended less than {{days}} days ago are still maturing.",
+    "cohortsWeek": "Cohort week",
+    "cohortsWeekShort": "W{{week}}",
+    "cohortsSparkies": "Sparkies shipped",
+    "cohortsActivationRate": "Activation rate",
+    "cohortsDelta": "vs prev. week",
+    "cohortsMaturing": "Maturing",
+    "cohortsMaturingHint": "This week ended less than {{days}} days ago, so customers may still be installing. Its rate is shown but left out of the trend.",
+    "cohortsPpPerWeek": "pp/wk",
+    "cohortsTrendLabel_one": "Trend over the last {{count}} mature week",
+    "cohortsTrendLabel_other": "Trend over the last {{count}} mature weeks",
+    "cohortsTrendNotEnough": "Trend needs 3+ mature weeks",
+    "cohortsTrendHint": "Least-squares slope of the activation rate across up to 8 recent mature weeks, in percentage points per week."
   },
   "console": {
     "title": "API Console",
