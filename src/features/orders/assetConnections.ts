@@ -1,22 +1,24 @@
-import { groupControllerGetGroupSolarInvertersV2 } from '@/api/generated/groups/groups'
 import { chargerControllerGetChargersForAddressV2 } from '@/api/generated/chargers/chargers'
 import { vehicleControllerGetVehiclesForAddressV2 } from '@/api/generated/vehicles/vehicles'
 import { batteryControllerGetBatteriesForAddressV2 } from '@/api/generated/batteries/batteries'
 import { hvacControllerGetHvacsForAddressV2 } from '@/api/generated/hvacs/hvacs'
-import type { GroupAddressDto, GroupSolarInverterDto } from '@/api/generated/model'
+import type { GroupAddressDto } from '@/api/generated/model'
 import { mapWithConcurrency } from '@/utils/concurrency'
 import { deriveProductionStatus } from '@/features/reports/reportSolarStatus'
+import { CONNECTION_SOURCES, deriveConnectionSource, type ConnectionSource } from '@/features/reports/reportConnection'
+import { loadGroupInverters } from '@/features/reports/groupInverters'
 import { buildRows as buildChargerRows } from '@/features/reports/useAllChargersReport'
 import { buildRows as buildVehicleRows } from '@/features/reports/useAllVehiclesReport'
 import { buildRows as buildBatteryRows } from '@/features/reports/useAllBatteriesReport'
 import { buildRows as buildHvacRows } from '@/features/reports/useAllHvacsReport'
 
-export type AssetSource = 'local' | 'chargee' | 'enode'
+/** Same three sources as the device reports (see `reportConnection`). */
+export type AssetSource = ConnectionSource
 export type AssetCategory = 'inverter' | 'charger' | 'vehicle' | 'battery' | 'hvac'
 /** Which asset categories to check: just inverters (one group call) or every category (per-address calls). */
 export type AssetScope = 'inverters' | 'all'
 
-export const ASSET_SOURCES: AssetSource[] = ['local', 'chargee', 'enode']
+export const ASSET_SOURCES: AssetSource[] = CONNECTION_SOURCES
 
 export interface ConnectedAsset {
   addressUuid: string
@@ -36,59 +38,30 @@ export interface AssetCheckResult {
   checkedAt: string
 }
 
-/**
- * Source of a group inverter. Ampere reports `cloud` for both cloud vendors;
- * Enode inverters are never steerable nor live-capable, so a cloud inverter
- * with either flag set is a Chargee cloud (grid) one.
- */
-export function inverterSource(inv: Pick<GroupSolarInverterDto, 'connectionType' | 'isSteerable' | 'isLiveDataSupported'>): AssetSource {
-  if (inv.connectionType === 'local') return 'local'
-  return inv.isSteerable === true || inv.isLiveDataSupported === true ? 'chargee' : 'enode'
-}
-
-const INVERTER_PAGE = 1000
-const PAGE_CONCURRENCY = 4
-const ADDRESS_CONCURRENCY = 4
-const STAGGER_MS = 60
-
-/** Every inverter in the group with its source and freshness — one paged call. */
-async function loadGroupInverters(groupUuid: string, signal: AbortSignal): Promise<ConnectedAsset[]> {
-  const first = await groupControllerGetGroupSolarInvertersV2(groupUuid, { limit: INVERTER_PAGE, offset: 0 }, undefined, signal)
-  const total = first.meta?.total ?? 0
-  const offsets = Array.from({ length: Math.max(0, Math.ceil(total / INVERTER_PAGE) - 1) }, (_, i) => (i + 1) * INVERTER_PAGE)
-  const rest = await mapWithConcurrency(
-    offsets,
-    PAGE_CONCURRENCY,
-    (offset) =>
-      groupControllerGetGroupSolarInvertersV2(groupUuid, { limit: INVERTER_PAGE, offset }, undefined, signal).then(
-        (r) => r.results ?? [],
-      ),
-    { signal },
-  )
-  return [...(first.results ?? []), ...rest.flat()].map((inv) => {
+/** Every inverter in the group with its source and freshness, from one paged group call. */
+async function loadInverterAssets(groupUuid: string, signal: AbortSignal): Promise<ConnectedAsset[]> {
+  return (await loadGroupInverters(groupUuid, signal)).map((inv) => {
+    const flags = { isSteerable: inv.isSteerable, liveDataSupported: inv.isLiveDataSupported }
     return {
       addressUuid: inv.addressUuid,
       category: 'inverter' as const,
-      source: inverterSource(inv),
-      // Same rule as the All Solar Inverters report: `lastDataAt` is Ampere's
-      // lastProductionState.time, and the stale threshold follows the
-      // steerable/live flags (1 min) vs not (8 h), not the integration.
-      fresh:
-        deriveProductionStatus(inv.lastDataAt ? { time: inv.lastDataAt } : null, {
-          isSteerable: inv.isSteerable,
-          liveDataSupported: inv.isLiveDataSupported,
-        }) === 'connected',
+      // Same rules as the All Solar Inverters report: source from the shared
+      // helper, freshness from lastProductionState.time (`lastDataAt`).
+      source: deriveConnectionSource(flags, inv.connectionType),
+      fresh: deriveProductionStatus(inv.lastDataAt ? { time: inv.lastDataAt } : null, flags) === 'connected',
     }
   })
 }
+
+const ADDRESS_CONCURRENCY = 4
+const STAGGER_MS = 60
 
 type Task = { address: GroupAddressDto; category: Exclude<AssetCategory, 'inverter'> }
 
 /**
  * Chargers, EVs, batteries and HVAC for each address — no group endpoint exists
- * for these yet, so it is one request per address per category. Chargers are
- * local when steerable/live, otherwise Enode (Chargee cloud has no charger
- * integration); EVs, batteries and HVAC are counted as Enode.
+ * for these yet, so it is one request per address per category. Rows, sources
+ * and freshness come straight from the device reports' row builders.
  */
 async function loadOtherAssets(
   addresses: GroupAddressDto[],
@@ -110,21 +83,21 @@ async function loadOtherAssets(
             const res = await chargerControllerGetChargersForAddressV2(address.uuid, undefined, signal)
             return buildChargerRows(address, res.results ?? []).map((r) => ({
               ...base,
-              source: r.connectionType === 'local' ? ('local' as const) : ('enode' as const),
+              source: r.connectionType,
               fresh: r.status === 'connected',
             }))
           }
           case 'vehicle': {
             const res = await vehicleControllerGetVehiclesForAddressV2(address.uuid, undefined, signal)
-            return buildVehicleRows(address, res.results ?? []).map((r) => ({ ...base, source: 'enode' as const, fresh: r.status === 'connected' }))
+            return buildVehicleRows(address, res.results ?? []).map((r) => ({ ...base, source: r.connectionType, fresh: r.status === 'connected' }))
           }
           case 'battery': {
             const res = await batteryControllerGetBatteriesForAddressV2(address.uuid, undefined, signal)
-            return buildBatteryRows(address, res.results ?? []).map((r) => ({ ...base, source: 'enode' as const, fresh: r.status === 'connected' }))
+            return buildBatteryRows(address, res.results ?? []).map((r) => ({ ...base, source: r.connectionType, fresh: r.status === 'connected' }))
           }
           case 'hvac': {
             const res = await hvacControllerGetHvacsForAddressV2(address.uuid, undefined, signal)
-            return buildHvacRows(address, res.results ?? []).map((r) => ({ ...base, source: 'enode' as const, fresh: r.status === 'connected' }))
+            return buildHvacRows(address, res.results ?? []).map((r) => ({ ...base, source: r.connectionType, fresh: r.status === 'connected' }))
           }
         }
       } catch (err) {
@@ -151,7 +124,7 @@ export async function checkConnectedAssets(
   onProgress?: (done: number, total: number) => void,
 ): Promise<AssetCheckResult> {
   const wanted = new Set(addresses.map((a) => a.uuid))
-  const inverters = (await loadGroupInverters(groupUuid, signal)).filter((a) => wanted.has(a.addressUuid))
+  const inverters = (await loadInverterAssets(groupUuid, signal)).filter((a) => wanted.has(a.addressUuid))
   if (scope === 'inverters') {
     return { scope, assets: inverters, addressesChecked: 0, failedRequests: 0, checkedAt: new Date().toISOString() }
   }

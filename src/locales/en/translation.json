@@ -272,7 +272,7 @@
     "metrics": {
       "total": "Inverters",
       "connectedInverters": "Connected inverters",
-      "connectedInvertersSub": "{{local}} local · {{cloud}} cloud",
+      "sourceSplitSub": "{{local}} local · {{chargee}} Chargee cloud · {{enode}} Enode",
       "staleDisconnectedInverters": "Stale & disconnected inverters",
       "totalVehicles": "Vehicles",
       "totalChargers": "Chargers",
@@ -286,8 +286,7 @@
       "addressCoverageBatteries": "Addresses with batteries",
       "addressCoverageMeters": "Addresses with meters",
       "addressCoverageSub": "{{covered}} of {{total}} addresses",
-      "distribution": "Local vs Cloud",
-      "distributionSub": "% of inverters · {{local}} local, {{cloud}} cloud",
+      "distribution": "Local / Chargee cloud / Enode",
       "connected": "Connected",
       "pluggedIn": "Plugged in",
       "charging": "Charging",
@@ -328,6 +327,8 @@
     },
     "connection": {
       "local": "Local",
+      "chargee": "Chargee cloud",
+      "enode": "Enode cloud",
       "cloud": "Cloud"
     },
     "status": {
@@ -674,6 +675,8 @@
         },
         "connection": {
           "local": "Local",
+          "chargee": "Chargee cloud",
+          "enode": "Enode cloud",
           "cloud": "Cloud"
         },
         "status": {

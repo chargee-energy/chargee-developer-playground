@@ -272,7 +272,7 @@
     "metrics": {
       "total": "Omvormers",
       "connectedInverters": "Verbonden omvormers",
-      "connectedInvertersSub": "{{local}} lokaal · {{cloud}} cloud",
+      "sourceSplitSub": "{{local}} lokaal · {{chargee}} Chargee cloud · {{enode}} Enode",
       "staleDisconnectedInverters": "Verouderde & niet-verbonden omvormers",
       "totalVehicles": "Voertuigen",
       "totalChargers": "Laders",
@@ -286,8 +286,7 @@
       "addressCoverageBatteries": "Adressen met batterijen",
       "addressCoverageMeters": "Adressen met meters",
       "addressCoverageSub": "{{covered}} van {{total}} adressen",
-      "distribution": "Lokaal vs Cloud",
-      "distributionSub": "% van omvormers · {{local}} lokaal, {{cloud}} cloud",
+      "distribution": "Lokaal / Chargee cloud / Enode",
       "connected": "Verbonden",
       "pluggedIn": "Ingeplugd",
       "charging": "Laden",
@@ -328,6 +327,8 @@
     },
     "connection": {
       "local": "Lokaal",
+      "chargee": "Chargee cloud",
+      "enode": "Enode cloud",
       "cloud": "Cloud"
     },
     "status": {
@@ -674,6 +675,8 @@
         },
         "connection": {
           "local": "Lokaal",
+          "chargee": "Chargee cloud",
+          "enode": "Enode cloud",
           "cloud": "Cloud"
         },
         "status": {

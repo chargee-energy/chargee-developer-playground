@@ -9,10 +9,19 @@ import { useAllHvacsReport, type HvacReportRow } from '../useAllHvacsReport'
 import type { FreshnessStatus } from '../reportFreshness'
 import { ReportFilterBar } from '../ReportFilterBar'
 import { useReportFilters, type ReportFilterConfig } from '../reportFilters'
+import { ConnectionBadge } from '../ConnectionBadge'
+import { CONNECTION_SOURCES } from '../reportConnection'
 
 const HVAC_FILTERS: ReportFilterConfig<HvacReportRow, keyof HvacReportRow & string> = {
   search: (r) => [r.addressUuid, r.sparkySerial, r.flintSerial, r.brand, r.model, r.identifier],
   groups: [
+    {
+      id: 'connection',
+      labelKey: 'connection',
+      value: (r) => r.connectionType,
+      values: CONNECTION_SOURCES,
+      labelPrefix: 'reports.connection',
+    },
     {
       id: 'status',
       labelKey: 'status',
@@ -37,6 +46,7 @@ const HVAC_FILTERS: ReportFilterConfig<HvacReportRow, keyof HvacReportRow & stri
     { key: 'category', labelKey: 'category' },
     { key: 'brand', labelKey: 'brand' },
     { key: 'model', labelKey: 'model' },
+    { key: 'connectionType', labelKey: 'connection' },
     { key: 'addressUuid', labelKey: 'address' },
   ],
   defaultSort: { key: 'lastSeen', dir: 'desc' },
@@ -61,6 +71,11 @@ export function AllHvacsReport() {
     { key: 'flintSerial', header: t('reports.col.flint'), render: (r) => r.flintSerial ?? '—' },
     { key: 'brand', header: t('reports.col.brand'), render: (r) => r.brand || '—' },
     { key: 'model', header: t('reports.col.model'), render: (r) => r.model ?? '—' },
+    {
+      key: 'connectionType',
+      header: t('reports.col.connection'),
+      render: (r) => <ConnectionBadge source={r.connectionType} />,
+    },
     { key: 'category', header: t('reports.col.category'), render: (r) => r.category ?? '—' },
     {
       key: 'currentTemperature',

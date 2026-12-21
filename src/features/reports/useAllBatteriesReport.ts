@@ -2,6 +2,7 @@ import { useCallback } from 'react'
 import { batteryControllerGetBatteriesForAddressV2 } from '@/api/generated/batteries/batteries'
 import type { BatteryDto, GroupAddressDto } from '@/api/generated/model'
 import { useAddressReport } from './useAddressReport'
+import { deriveConnectionSource, type ConnectionSource } from './reportConnection'
 import { asNumber, asString, deriveFreshness, type FreshnessStatus } from './reportFreshness'
 
 // Batteries have no steerable/live flag, so we use a single stale window.
@@ -34,6 +35,8 @@ export interface BatteryReportRow {
   model: string | null
   batteryLevel: number | null
   activity: BatteryActivity
+  /** Enode cloud for now: the API exposes no flags or integration path for these yet. */
+  connectionType: ConnectionSource
   status: FreshnessStatus
   lastSeen: string | null
   createdAt: string | null
@@ -52,6 +55,7 @@ export function buildRows(address: GroupAddressDto, batteries: BatteryDto[]): Ba
       model: b.model ?? null,
       batteryLevel: asNumber(cs.batteryLevel),
       activity: toActivity(cs.status),
+      connectionType: deriveConnectionSource(null),
       status: deriveFreshness(lastSeen, BATTERY_STALE_MS),
       lastSeen,
       createdAt: b.createdAt ?? null,

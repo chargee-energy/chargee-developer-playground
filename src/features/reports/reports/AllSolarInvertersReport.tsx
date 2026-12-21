@@ -8,6 +8,8 @@ import { pct, type ReportMetric } from '../reportMetrics'
 import { useAllSolarInvertersReport, type SolarInverterReportRow } from '../useAllSolarInvertersReport'
 import { ReportFilterBar } from '../ReportFilterBar'
 import { useReportFilters, type ReportFilterConfig } from '../reportFilters'
+import { ConnectionBadge } from '../ConnectionBadge'
+import { CONNECTION_SOURCES, sourceSplit } from '../reportConnection'
 import type { ProductionStatus, SparkyStatus } from '../reportSolarStatus'
 
 const SOLAR_FILTERS: ReportFilterConfig<SolarInverterReportRow, keyof SolarInverterReportRow & string> = {
@@ -17,7 +19,7 @@ const SOLAR_FILTERS: ReportFilterConfig<SolarInverterReportRow, keyof SolarInver
       id: 'connection',
       labelKey: 'connection',
       value: (r) => r.connectionType,
-      values: ['local', 'cloud'],
+      values: CONNECTION_SOURCES,
       labelPrefix: 'reports.connection',
     },
     {
@@ -88,16 +90,7 @@ export function AllSolarInvertersReport() {
     {
       key: 'connectionType',
       header: t('reports.col.connection'),
-      render: (r) => (
-        <span
-          className={cn(
-            'inline-flex items-center rounded-full px-2 py-0.5 text-11 font-bold',
-            r.connectionType === 'local' ? 'bg-light-green text-green' : 'bg-light-purple-3 text-dark-purple',
-          )}
-        >
-          {t(`reports.connection.${r.connectionType}`)}
-        </span>
-      ),
+      render: (r) => <ConnectionBadge source={r.connectionType} />,
     },
     {
       key: 'productionStatus',
@@ -130,18 +123,14 @@ export function AllSolarInvertersReport() {
     const connected = connectedRows.length
     const stale = view.filter((r) => r.productionStatus === 'stale').length
     const disconnected = view.filter((r) => r.productionStatus === 'disconnected').length
-    const local = view.filter((r) => r.connectionType === 'local').length
-    const cloud = total - local
-    const localConnected = connectedRows.filter((r) => r.connectionType === 'local').length
-    const cloudConnected = connected - localConnected
+    const split = sourceSplit(view)
+    const connectedSplit = sourceSplit(connectedRows)
+    const localConnected = connectedSplit.local
     const down = stale + disconnected
-    const localDown = view.filter(
-      (r) => r.connectionType === 'local' && (r.productionStatus === 'stale' || r.productionStatus === 'disconnected'),
-    ).length
-    const cloudDown = down - localDown
+    const downSplit = sourceSplit(view.filter((r) => r.productionStatus === 'stale' || r.productionStatus === 'disconnected'))
     const connectedAddresses = new Set(connectedRows.map((r) => r.addressUuid)).size
     // Row 1: Local & connected · Connected inverters · Stale & disconnected inverters
-    // Row 2: Addresses with connected inverters · Local vs Cloud · Stale/Disconnected %
+    // Row 2: Addresses with connected inverters · Local / Chargee cloud / Enode · Stale/Disconnected %
     return [
       {
         label: t('reports.metrics.localConnected'),
@@ -151,12 +140,12 @@ export function AllSolarInvertersReport() {
       {
         label: t('reports.metrics.connectedInverters'),
         value: connected,
-        sub: t('reports.metrics.connectedInvertersSub', { local: localConnected, cloud: cloudConnected }),
+        sub: t('reports.metrics.sourceSplitSub', connectedSplit),
       },
       {
         label: t('reports.metrics.staleDisconnectedInverters'),
         value: down,
-        sub: t('reports.metrics.connectedInvertersSub', { local: localDown, cloud: cloudDown }),
+        sub: t('reports.metrics.sourceSplitSub', downSplit),
       },
       {
         label: t('reports.metrics.addressCoverage'),
@@ -165,8 +154,8 @@ export function AllSolarInvertersReport() {
       },
       {
         label: t('reports.metrics.distribution'),
-        value: `${pct(local, total)}% / ${pct(cloud, total)}%`,
-        sub: t('reports.metrics.distributionSub', { local, cloud }),
+        value: `${pct(split.local, total)}% / ${pct(split.chargee, total)}% / ${pct(split.enode, total)}%`,
+        sub: t('reports.metrics.sourceSplitSub', split),
       },
       {
         label: t('reports.metrics.staleDisconnected'),
