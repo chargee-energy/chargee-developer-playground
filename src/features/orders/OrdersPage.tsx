@@ -34,6 +34,7 @@ import { cn } from '@/utils/cn'
 import { formatBoxCode } from '@/utils/sparky'
 import { StatusChip } from './StatusChip'
 import { OrderDetailDrawer } from './OrderDetailDrawer'
+import { ResendOrderDialog } from './ResendOrderDialog'
 import { OrdersFunnel } from './OrdersFunnel'
 import { OrderDateRangeFilter } from './OrderDateRangeFilter'
 import { filterByCreatedAt, type OrderDateRange } from './orderDateRange'
@@ -66,6 +67,7 @@ export function OrdersPage() {
   const navigate = useNavigate()
   const [page, setPage] = useState(1)
   const [selected, setSelected] = useState<Order | null>(null)
+  const [resendOrder, setResendOrder] = useState<Order | null>(null)
   const [filter, setFilter] = useState<OrderFilter>('all')
   const [search, setSearch] = useState('')
   const [dateRange, setDateRange] = useState<OrderDateRange>({ preset: 'all', from: '', to: '' })
@@ -76,6 +78,8 @@ export function OrdersPage() {
     enabled: connected,
   })
   const allOrders = useMemo(() => ordersQuery.data?.orders ?? [], [ordersQuery.data])
+  // Every webshop order ID in use, so a resend gets a fresh one.
+  const takenIds = useMemo(() => new Set(allOrders.map((o) => o.webshopOrderId)), [allOrders])
   // Everything on the page (funnel, chip counts, list, CSV) works on the orders
   // created within the selected date range.
   const orders = useMemo(() => filterByCreatedAt(allOrders, dateRange), [allOrders, dateRange])
@@ -337,7 +341,13 @@ export function OrdersPage() {
         activated={activated}
         hasGroup={!!groupUuid}
         onJump={jumpToAddress}
+        onResend={(order) => {
+          setSelected(null)
+          setResendOrder(order)
+        }}
       />
+
+      <ResendOrderDialog order={resendOrder} takenIds={takenIds} onClose={() => setResendOrder(null)} />
     </div>
   )
 }

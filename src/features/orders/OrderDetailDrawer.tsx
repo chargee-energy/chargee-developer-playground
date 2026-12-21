@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import { ArrowTopRightOnSquareIcon, CheckCircleIcon, MapPinIcon } from '@heroicons/react/24/outline'
+import { ArrowPathRoundedSquareIcon, ArrowTopRightOnSquareIcon, CheckCircleIcon, MapPinIcon } from '@heroicons/react/24/outline'
 import { Drawer } from '@/components/common/Drawer'
 import { JsonViewer } from '@/components/common/JsonViewer'
 import { StatusChip } from './StatusChip'
@@ -31,9 +31,11 @@ interface Props {
   activated: Set<string>
   hasGroup: boolean
   onJump: (serial: string) => void
+  /** Copy this order into a new one (re-ship to the same customer). */
+  onResend: (order: Order) => void
 }
 
-export function OrderDetailDrawer({ order, onClose, activated, hasGroup, onJump }: Props) {
+export function OrderDetailDrawer({ order, onClose, activated, hasGroup, onJump, onResend }: Props) {
   const { t } = useTranslation()
   const monta = order?.montaOrderData
   const delivery = monta?.consumerDetails?.deliveryAddress ?? order?.orderData?.consumerDetails?.deliveryAddress
@@ -51,6 +53,14 @@ export function OrderDetailDrawer({ order, onClose, activated, hasGroup, onJump 
             <StatusChip status={order.status} />
             <code className="font-mono text-11 text-text-gray">{order.webshopOrderId || shortId(order.id)}</code>
           </span>
+        ) : undefined
+      }
+      headerAction={
+        order ? (
+          <button className="btn-secondary" onClick={() => onResend(order)} title={t('orders.resendHint')}>
+            <ArrowPathRoundedSquareIcon className="size-4" />
+            {t('orders.resend')}
+          </button>
         ) : undefined
       }
     >
