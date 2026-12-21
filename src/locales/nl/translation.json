@@ -925,7 +925,6 @@
     "cohortsWeek": "Cohortweek",
     "cohortsWeekShort": "W{{week}}",
     "cohortsActivationRate": "Activatiegraad",
-    "cohortsDelta": "vs vorige week",
     "cohortsMaturing": "Rijpend",
     "cohortsMaturingHint": "Deze week eindigde minder dan {{days}} dagen geleden, dus klanten zijn mogelijk nog aan het installeren. De graad wordt getoond maar telt niet mee in de trend.",
     "cohortsPpPerWeek": "pp/wk",

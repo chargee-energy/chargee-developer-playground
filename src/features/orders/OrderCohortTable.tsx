@@ -9,25 +9,6 @@ import { cohortTrend, type OrderCohort } from './orderCohorts'
 /** Changes smaller than this (in percentage points) count as flat. */
 const FLAT_PP = 0.5
 
-function Delta({ pp, muted }: { pp: number | null; muted?: boolean }) {
-  if (pp == null) return <span className="text-text-gray">—</span>
-  const flat = Math.abs(pp) < FLAT_PP
-  const Icon = flat ? ArrowRightIcon : pp > 0 ? ArrowUpRightIcon : ArrowDownRightIcon
-  return (
-    <span
-      className={cn(
-        'inline-flex items-center justify-end gap-0.5 font-semibold tabular-nums',
-        flat ? 'text-text-gray' : pp > 0 ? 'text-green' : 'text-red',
-        muted && 'opacity-50',
-      )}
-    >
-      <Icon className="size-3.5" />
-      {pp > 0 ? '+' : ''}
-      {pp.toFixed(1)} pp
-    </span>
-  )
-}
-
 interface Props {
   cohorts: OrderCohort[]
   hasGroup: boolean
@@ -52,7 +33,6 @@ export function OrderCohortTable({ cohorts, hasGroup, loading, maturingDays }: P
         orders: c.orders,
         activated: hasGroup ? c.activated : '',
         activationRatePct: hasGroup && c.activationRate != null ? (c.activationRate * 100).toFixed(1) : '',
-        deltaPp: hasGroup && c.deltaPp != null ? c.deltaPp.toFixed(1) : '',
         maturing: c.maturing ? 'yes' : 'no',
       })),
     [cohorts, hasGroup],
@@ -116,7 +96,6 @@ export function OrderCohortTable({ cohorts, hasGroup, loading, maturingDays }: P
                 <th className="px-2 py-2 text-right font-bold">{t('orders.statTotal')}</th>
                 <th className="px-2 py-2 text-right font-bold">{t('orders.statActivated')}</th>
                 <th className="px-2 py-2 font-bold">{t('orders.cohortsActivationRate')}</th>
-                <th className="py-2 pl-2 text-right font-bold">{t('orders.cohortsDelta')}</th>
               </tr>
             </thead>
             <tbody>
@@ -153,9 +132,6 @@ export function OrderCohortTable({ cohorts, hasGroup, loading, maturingDays }: P
                       ) : (
                         <span className="text-text-gray">{hasGroup ? '—' : t('orders.funnelPickGroup')}</span>
                       )}
-                    </td>
-                    <td className="whitespace-nowrap py-2 pl-2 text-right">
-                      {hasGroup ? <Delta pp={c.deltaPp} muted={c.maturing} /> : <span className="text-text-gray">—</span>}
                     </td>
                   </tr>
                 )

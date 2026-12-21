@@ -19,8 +19,6 @@ export interface OrderCohort {
   activated: number
   /** activated / sparkies (0–1), or null when nothing shipped yet. */
   activationRate: number | null
-  /** Change in activation rate vs the previous comparable cohort (percentage points), or null. */
-  deltaPp: number | null
   /**
    * The cohort is too recent to judge: customers are still receiving and
    * installing their Sparky, so its rate naturally reads low. Maturing cohorts
@@ -66,7 +64,6 @@ export function buildWeeklyCohorts(
         sparkies: 0,
         activated: 0,
         activationRate: null,
-        deltaPp: null,
         maturing: false,
       }
       byKey.set(key, c)
@@ -101,15 +98,9 @@ export function buildWeeklyCohorts(
   const maturingFrom = now.getTime() - maturingDays * 24 * 60 * 60 * 1000
   const cohorts = [...byKey.values()].sort((a, b) => a.start.getTime() - b.start.getTime())
 
-  // Oldest → newest: rate, maturity and delta vs the previous cohort that shipped something.
-  let prevRate: number | null = null
   for (const c of cohorts) {
     c.activationRate = c.sparkies > 0 ? c.activated / c.sparkies : null
     c.maturing = c.end.getTime() > maturingFrom
-    if (c.activationRate != null) {
-      c.deltaPp = prevRate != null ? (c.activationRate - prevRate) * 100 : null
-      prevRate = c.activationRate
-    }
   }
 
   return cohorts.reverse()
