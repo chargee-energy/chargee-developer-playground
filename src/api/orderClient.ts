@@ -356,3 +356,40 @@ export function buildResendPayload(order: Order, webshopOrderId: string): Create
     lines,
   }
 }
+
+/**
+ * A fresh webshop order ID for a manually created order:
+ * `MANUAL-<yyyymmdd>-1`, `-2`, … skipping any already taken.
+ */
+export function nextManualWebshopOrderId(taken: Set<string>, now = new Date()): string {
+  const day = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}`
+  for (let n = 1; ; n++) {
+    const id = `MANUAL-${day}-${n}`
+    if (!taken.has(id)) return id
+  }
+}
+
+/** An empty create-order payload, with one line for `sku` (if given). */
+export function buildNewOrderPayload(webshopOrderId: string, sku = ''): CreateOrderPayload {
+  const empty = toCreateOrderAddress(null)
+  return {
+    webshopOrderId,
+    origin: 'api',
+    consumerDetails: { deliveryAddress: { ...empty, countryCode: 'NL' }, invoiceAddress: { ...empty, countryCode: 'NL' }, b2b: false },
+    lines: [{ sku, orderedQuantity: 1 }],
+  }
+}
+
+/** SKUs seen on existing orders, most used first, for suggestions in the order form. */
+export function knownSkus(orders: Order[]): string[] {
+  const counts = new Map<string, number>()
+  for (const o of orders) {
+    const md = o.montaOrderData as { lines?: OrderLine[] } | undefined
+    const lines = o.orderData?.lines?.length ? o.orderData.lines : (md?.lines ?? [])
+    for (const l of lines) {
+      const sku = str(l?.sku)
+      if (sku) counts.set(sku, (counts.get(sku) ?? 0) + 1)
+    }
+  }
+  return [...counts].sort((a, b) => b[1] - a[1]).map(([sku]) => sku)
+}

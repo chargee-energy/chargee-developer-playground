@@ -13,8 +13,10 @@ import { CopyButton } from '@/components/common/CopyButton'
 import { JsonViewer } from '@/components/common/JsonViewer'
 import { Spinner } from '@/components/common/Spinner'
 import {
+  buildNewOrderPayload,
   buildResendPayload,
   createOrder,
+  nextManualWebshopOrderId,
   nextResendWebshopOrderId,
   type CreateOrderAddress,
   type CreateOrderPayload,
@@ -57,21 +59,26 @@ function errorMessage(err: any): string {
 }
 
 interface Props {
-  /** The order to copy; null closes the dialog. */
+  /** The order to copy. */
   order: Order | null
+  /** Open with an empty form for a brand-new order instead of a copy. */
+  isNew?: boolean
   /** Webshop order IDs already in use, so the suggested ID is unique. */
   takenIds: Set<string>
+  /** SKUs from existing orders, most used first: suggested in the line inputs; the first prefills a new order. */
+  skus?: string[]
   onClose: () => void
 }
 
 type Step = 'edit' | 'confirm' | 'done'
 
 /**
- * Copies an order into an editable create-order payload and resubmits it via
- * `POST /api/v1/orders`, which places a new Monta order — i.e. ships a new
- * Sparky to the same customer.
+ * Copies an order into an editable create-order payload (or starts from an
+ * empty one with `isNew`) and submits it via `POST /api/v1/orders`, which
+ * places a new Monta order — i.e. ships a Sparky to that address.
  */
-export function ResendOrderDialog({ order, takenIds, onClose }: Props) {
+export function ResendOrderDialog({ order, isNew = false, takenIds, skus = [], onClose }: Props) {
+  const open = !!order || isNew
   const { t } = useTranslation()
   const queryClient = useQueryClient()
   const [draft, setDraft] = useState<CreateOrderPayload | null>(null)
@@ -86,17 +93,19 @@ export function ResendOrderDialog({ order, takenIds, onClose }: Props) {
     },
   })
 
-  // Seed a fresh draft whenever a (different) order is opened.
+  // Seed a fresh draft whenever a (different) order, or a new one, is opened.
   useEffect(() => {
-    if (!order) return
-    const seeded = buildResendPayload(order, nextResendWebshopOrderId(order.webshopOrderId || order.id, takenIds))
+    if (!order && !isNew) return
+    const seeded = order
+      ? buildResendPayload(order, nextResendWebshopOrderId(order.webshopOrderId || order.id, takenIds))
+      : buildNewOrderPayload(nextManualWebshopOrderId(takenIds), skus[0])
     setDraft(seeded)
     setInvoiceSame(sameAddress(seeded.consumerDetails.deliveryAddress, seeded.consumerDetails.invoiceAddress))
     setStep('edit')
     mutation.reset()
-    // takenIds is read once at open; refreshing it mid-edit must not wipe the draft.
+    // takenIds and skus are read once at open; refreshing them mid-edit must not wipe the draft.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [order])
+  }, [order, isNew])
 
   // What is actually sent: trimmed, invoice mirrored when "same as delivery".
   const payload = useMemo<CreateOrderPayload | null>(() => {
@@ -186,7 +195,7 @@ export function ResendOrderDialog({ order, takenIds, onClose }: Props) {
   const items = payload?.lines.reduce((n, l) => n + (l.orderedQuantity || 0), 0) ?? 0
 
   return (
-    <Transition.Root show={!!order} as={Fragment}>
+    <Transition.Root show={open} as={Fragment}>
       <Dialog as="div" className="relative z-[60]" onClose={close}>
         <Transition.Child
           as={Fragment}
@@ -213,9 +222,11 @@ export function ResendOrderDialog({ order, takenIds, onClose }: Props) {
               <Dialog.Panel className="card w-full max-w-2xl p-6">
                 <div className="flex items-start justify-between gap-4">
                   <div className="min-w-0">
-                    <Dialog.Title className="text-lg font-bold text-dark-blue">{t('orders.resendTitle')}</Dialog.Title>
+                    <Dialog.Title className="text-lg font-bold text-dark-blue">
+                      {order ? t('orders.resendTitle') : t('orders.newOrderTitle')}
+                    </Dialog.Title>
                     <p className="mt-1 text-13 text-text-gray">
-                      {t('orders.resendSubtitle', { id: order?.webshopOrderId ?? '' })}
+                      {order ? t('orders.resendSubtitle', { id: order.webshopOrderId ?? '' }) : t('orders.newOrderSubtitle')}
                     </p>
                   </div>
                   <button className="btn-ghost" onClick={close} disabled={busy} aria-label={t('common.close')}>
@@ -274,6 +285,7 @@ export function ResendOrderDialog({ order, takenIds, onClose }: Props) {
                               className="input flex-1 font-mono"
                               placeholder="SKU"
                               aria-label="SKU"
+                              list="resend-known-skus"
                               value={l.sku}
                               onChange={(e) => setLine(i, { sku: e.target.value })}
                             />
@@ -297,6 +309,11 @@ export function ResendOrderDialog({ order, takenIds, onClose }: Props) {
                           </li>
                         ))}
                       </ul>
+                      <datalist id="resend-known-skus">
+                        {skus.map((sku) => (
+                          <option key={sku} value={sku} />
+                        ))}
+                      </datalist>
                     </section>
 
                     <section>

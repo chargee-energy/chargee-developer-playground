@@ -10,6 +10,7 @@ import {
   CheckCircleIcon,
   MagnifyingGlassIcon,
   MapPinIcon,
+  PlusIcon,
 } from '@heroicons/react/24/outline'
 import { PageHeader } from '@/components/PageHeader'
 import { DataState } from '@/components/common/DataState'
@@ -21,6 +22,7 @@ import { useContextStore } from '@/store/context'
 import { useGroupAddresses } from '@/hooks/useGroupAddresses'
 import {
   getAllOrders,
+  knownSkus,
   orderAddress,
   orderAddressLine,
   orderCustomerName,
@@ -68,6 +70,7 @@ export function OrdersPage() {
   const [page, setPage] = useState(1)
   const [selected, setSelected] = useState<Order | null>(null)
   const [resendOrder, setResendOrder] = useState<Order | null>(null)
+  const [newOrderOpen, setNewOrderOpen] = useState(false)
   const [filter, setFilter] = useState<OrderFilter>('all')
   const [search, setSearch] = useState('')
   const [dateRange, setDateRange] = useState<OrderDateRange>({ preset: 'all', from: '', to: '' })
@@ -80,6 +83,7 @@ export function OrdersPage() {
   const allOrders = useMemo(() => ordersQuery.data?.orders ?? [], [ordersQuery.data])
   // Every webshop order ID in use, so a resend gets a fresh one.
   const takenIds = useMemo(() => new Set(allOrders.map((o) => o.webshopOrderId)), [allOrders])
+  const skus = useMemo(() => knownSkus(allOrders), [allOrders])
   // Everything on the page (funnel, chip counts, list, CSV) works on the orders
   // created within the selected date range.
   const orders = useMemo(() => filterByCreatedAt(allOrders, dateRange), [allOrders, dateRange])
@@ -257,10 +261,16 @@ export function OrdersPage() {
         subtitle={user?.email ? t('orders.connectedAs', { email: user.email }) : t('orders.subtitle')}
         primaryCall={{ method: 'GET', url: '/api/v1/orders' }}
         action={
-          <button className="btn-secondary" onClick={disconnect}>
-            <ArrowRightOnRectangleIcon className="size-4" />
-            {t('orders.disconnect')}
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button className="btn-primary" onClick={() => setNewOrderOpen(true)}>
+              <PlusIcon className="size-4" />
+              {t('orders.newOrder')}
+            </button>
+            <button className="btn-secondary" onClick={disconnect}>
+              <ArrowRightOnRectangleIcon className="size-4" />
+              {t('orders.disconnect')}
+            </button>
+          </div>
         }
       />
 
@@ -347,7 +357,16 @@ export function OrdersPage() {
         }}
       />
 
-      <ResendOrderDialog order={resendOrder} takenIds={takenIds} onClose={() => setResendOrder(null)} />
+      <ResendOrderDialog
+        order={resendOrder}
+        isNew={newOrderOpen}
+        takenIds={takenIds}
+        skus={skus}
+        onClose={() => {
+          setResendOrder(null)
+          setNewOrderOpen(false)
+        }}
+      />
     </div>
   )
 }
