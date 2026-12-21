@@ -65,7 +65,7 @@ interface Props {
   isNew?: boolean
   /** Webshop order IDs already in use, so the suggested ID is unique. */
   takenIds: Set<string>
-  /** SKUs from existing orders, most used first: suggested in the line inputs; the first prefills a new order. */
+  /** SKUs from existing orders, most used first, suggested in the line inputs. */
   skus?: string[]
   onClose: () => void
 }
@@ -98,12 +98,12 @@ export function ResendOrderDialog({ order, isNew = false, takenIds, skus = [], o
     if (!order && !isNew) return
     const seeded = order
       ? buildResendPayload(order, nextResendWebshopOrderId(order.webshopOrderId || order.id, takenIds))
-      : buildNewOrderPayload(nextManualWebshopOrderId(takenIds), skus[0])
+      : buildNewOrderPayload(nextManualWebshopOrderId(takenIds))
     setDraft(seeded)
     setInvoiceSame(sameAddress(seeded.consumerDetails.deliveryAddress, seeded.consumerDetails.invoiceAddress))
     setStep('edit')
     mutation.reset()
-    // takenIds and skus are read once at open; refreshing them mid-edit must not wipe the draft.
+    // takenIds is read once at open; refreshing it mid-edit must not wipe the draft.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [order, isNew])
 
