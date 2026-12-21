@@ -17,6 +17,8 @@ export interface OrderCohort {
   sparkies: number
   /** Of those, how many are activated in the selected Ampere group. */
   activated: number
+  /** Of the activated, how many have a connected asset (0 unless a `connected` set is given). */
+  connected: number
   /** activated / sparkies (0–1), or null when nothing shipped yet. */
   activationRate: number | null
   /**
@@ -43,7 +45,16 @@ export interface CohortTrend {
 export function buildWeeklyCohorts(
   orders: Order[],
   activated: Set<string>,
-  { maturingDays = 14, now = new Date() }: { maturingDays?: number; now?: Date } = {},
+  {
+    maturingDays = 14,
+    now = new Date(),
+    connected,
+  }: {
+    maturingDays?: number
+    now?: Date
+    /** Normalized serials whose address has a connected asset. */
+    connected?: Set<string>
+  } = {},
 ): OrderCohort[] {
   if (orders.length === 0) return []
 
@@ -63,6 +74,7 @@ export function buildWeeklyCohorts(
         fulfilled: 0,
         sparkies: 0,
         activated: 0,
+        connected: 0,
         activationRate: null,
         maturing: false,
       }
@@ -85,7 +97,10 @@ export function buildWeeklyCohorts(
     c.fulfilled++
     for (const { serial } of orderSerials(order)) {
       c.sparkies++
-      if (activated.has(norm(serial))) c.activated++
+      const key = norm(serial)
+      if (!activated.has(key)) continue
+      c.activated++
+      if (connected?.has(key)) c.connected++
     }
   }
   if (!Number.isFinite(min)) return []

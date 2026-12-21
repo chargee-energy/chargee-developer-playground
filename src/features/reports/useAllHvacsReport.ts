@@ -22,7 +22,7 @@ export interface HvacReportRow {
   createdAt: string | null
 }
 
-function buildRows(address: GroupAddressDto, hvacs: HvacDto[]): HvacReportRow[] {
+export function buildRows(address: GroupAddressDto, hvacs: HvacDto[]): HvacReportRow[] {
   return hvacs.map((h) => {
     const ts: any = h.lastTemperatureState ?? {}
     const lastSeen = asString(ts.time)

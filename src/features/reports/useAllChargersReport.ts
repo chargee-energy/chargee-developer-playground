@@ -22,7 +22,7 @@ export interface ChargerReportRow {
   createdAt: string | null
 }
 
-function buildRows(address: GroupAddressDto, chargers: ChargerDto[]): ChargerReportRow[] {
+export function buildRows(address: GroupAddressDto, chargers: ChargerDto[]): ChargerReportRow[] {
   return chargers.map((c) => {
     const cs: any = c.lastChargeState ?? {}
     const connectionType = deriveConnectionType({ isSteerable: c.isSteerable, liveDataSupported: c.liveDataSupported })

@@ -37,6 +37,9 @@ import { OrderDetailDrawer } from './OrderDetailDrawer'
 import { OrdersFunnel } from './OrdersFunnel'
 import { OrderCohortTable } from './OrderCohortTable'
 import { buildWeeklyCohorts } from './orderCohorts'
+import { AssetConnectionControls } from './AssetConnectionControls'
+import { useAssetCheck } from './useAssetCheck'
+import { ASSET_SOURCES, connectedAddressUuids, type AssetScope, type AssetSource } from './assetConnections'
 import { OrderDateRangeFilter } from './OrderDateRangeFilter'
 import { filterByCreatedAt, type OrderDateRange } from './orderDateRange'
 
@@ -98,6 +101,40 @@ export function OrdersPage() {
   }, [addresses])
   const activated = useMemo(() => new Set(addressBySerial.keys()), [addressBySerial])
 
+  // --- Connected assets (on demand) ---
+  // Only addresses whose Sparky shipped in one of these orders are checked —
+  // across all orders, so changing the date filter needs no re-check.
+  const activatedAddresses = useMemo(() => {
+    const byUuid = new Map<string, GroupAddressDto>()
+    for (const o of allOrders) {
+      for (const { serial } of orderSerials(o)) {
+        const a = addressBySerial.get(norm(serial))
+        if (a) byUuid.set(a.uuid, a)
+      }
+    }
+    return [...byUuid.values()]
+  }, [allOrders, addressBySerial])
+  const assetCheck = useAssetCheck(groupUuid)
+  const [assetScope, setAssetScope] = useState<AssetScope>('inverters')
+  const [assetSources, setAssetSources] = useState<Set<AssetSource>>(() => new Set(ASSET_SOURCES))
+  const toggleAssetSource = (source: AssetSource) =>
+    setAssetSources((prev) => {
+      const next = new Set(prev)
+      if (next.has(source)) next.delete(source)
+      else next.add(source)
+      return next
+    })
+  // Serials whose address has a fresh asset matching the toggles; undefined
+  // until a check covers the selected scope (which hides the column/stage).
+  const connectedSerials = useMemo(() => {
+    const result = assetCheck.result
+    if (!result || (result.scope === 'inverters' && assetScope === 'all')) return undefined
+    const uuids = connectedAddressUuids(result.assets, assetSources, assetScope)
+    const out = new Set<string>()
+    for (const [serial, a] of addressBySerial) if (uuids.has(a.uuid)) out.add(serial)
+    return out
+  }, [assetCheck.result, assetScope, assetSources, addressBySerial])
+
   // Analytics over the (date-filtered) order set.
   const stats = useMemo(() => {
     const threshold = Date.now() - STALE_MS
@@ -106,6 +143,9 @@ export function OrdersPage() {
     const pending = orders.filter((o) => o.status === 'pending').length
     const fulfilledSerials = fulfilled.flatMap((o) => orderSerials(o).map((s) => s.serial))
     const activatedCount = fulfilledSerials.filter((s) => activated.has(norm(s))).length
+    const connectedCount = connectedSerials
+      ? fulfilledSerials.filter((s) => activated.has(norm(s)) && connectedSerials.has(norm(s))).length
+      : undefined
     const stale = orders.filter((o) => orderIsStale(o, activated, threshold)).length
     return {
       total,
@@ -114,13 +154,15 @@ export function OrdersPage() {
       sparkies: fulfilledSerials.length,
       activated: activatedCount,
       stale,
+      connected: connectedCount,
     }
-  }, [orders, activated])
+  }, [orders, activated, connectedSerials])
 
   // Weekly created-date cohorts over the same (date-filtered) order set.
   const cohorts = useMemo(
-    () => buildWeeklyCohorts(orders, activated, { maturingDays: COHORT_MATURING_DAYS }),
-    [orders, activated],
+    () =>
+      buildWeeklyCohorts(orders, activated, { maturingDays: COHORT_MATURING_DAYS, connected: connectedSerials }),
+    [orders, activated, connectedSerials],
   )
 
   const jumpToAddress = (serial: string) => {
@@ -273,6 +315,21 @@ export function OrdersPage() {
       {/* Analytics funnel: order → fulfilled → activated */}
       <OrderDateRangeFilter range={dateRange} onChange={setDateRange} />
 
+      <AssetConnectionControls
+        hasGroup={!!groupUuid}
+        addressCount={activatedAddresses.length}
+        scope={assetScope}
+        onScopeChange={setAssetScope}
+        sources={assetSources}
+        onToggleSource={toggleAssetSource}
+        status={assetCheck.status}
+        progress={assetCheck.progress}
+        result={assetCheck.result}
+        error={assetCheck.error}
+        onCheck={() => assetCheck.run(activatedAddresses, assetScope)}
+        onCancel={assetCheck.cancel}
+      />
+
       <OrdersFunnel stats={stats} hasGroup={!!groupUuid} loading={ordersQuery.isLoading} />
 
       <OrderCohortTable
@@ -280,6 +337,7 @@ export function OrdersPage() {
         hasGroup={!!groupUuid}
         loading={ordersQuery.isLoading}
         maturingDays={COHORT_MATURING_DAYS}
+        showConnected={!!groupUuid && connectedSerials != null}
       />
 
       {/* Search + filters */}

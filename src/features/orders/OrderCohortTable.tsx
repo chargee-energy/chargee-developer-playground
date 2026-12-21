@@ -1,6 +1,6 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ArrowDownRightIcon, ArrowRightIcon, ArrowUpRightIcon } from '@heroicons/react/24/outline'
+import { ArrowDownRightIcon, ArrowRightIcon, ArrowUpRightIcon, ChevronDownIcon } from '@heroicons/react/24/outline'
 import { ExportCsvButton } from '@/components/common/ExportCsvButton'
 import { format } from 'date-fns'
 import { cn } from '@/utils/cn'
@@ -9,19 +9,25 @@ import { cohortTrend, type OrderCohort } from './orderCohorts'
 /** Changes smaller than this (in percentage points) count as flat. */
 const FLAT_PP = 0.5
 
+const pct = (part: number, whole: number) => (whole > 0 ? Math.round((part / whole) * 100) : 0)
+
 interface Props {
   cohorts: OrderCohort[]
   hasGroup: boolean
   loading?: boolean
   maturingDays: number
+  /** Show the Asset connected column (only once a connected-asset check covers the current scope). */
+  showConnected?: boolean
 }
 
 /**
- * Weekly order cohorts (by created week) with fulfilment and activation, newest
- * first, so a rising or falling activation rate is visible week over week.
+ * Weekly order cohorts (by created week) with activation, newest first, so a
+ * rising or falling activation rate is visible week over week. Collapsed by
+ * default; the header (with the trend badge) stays visible.
  */
-export function OrderCohortTable({ cohorts, hasGroup, loading, maturingDays }: Props) {
+export function OrderCohortTable({ cohorts, hasGroup, loading, maturingDays, showConnected }: Props) {
   const { t } = useTranslation()
+  const [open, setOpen] = useState(false)
   const trend = useMemo(() => (hasGroup ? cohortTrend(cohorts) : null), [cohorts, hasGroup])
 
   const csvRows = useMemo(
@@ -32,21 +38,30 @@ export function OrderCohortTable({ cohorts, hasGroup, loading, maturingDays }: P
         weekEnd: format(c.end, 'yyyy-MM-dd'),
         orders: c.orders,
         activated: hasGroup ? c.activated : '',
+        ...(showConnected ? { assetConnected: c.connected } : {}),
         activationRatePct: hasGroup && c.activationRate != null ? (c.activationRate * 100).toFixed(1) : '',
         maturing: c.maturing ? 'yes' : 'no',
       })),
-    [cohorts, hasGroup],
+    [cohorts, hasGroup, showConnected],
   )
 
   const trendDir = trend == null ? null : Math.abs(trend.slopePpPerWeek) < FLAT_PP ? 'flat' : trend.slopePpPerWeek > 0 ? 'up' : 'down'
 
   return (
     <div className="card p-5">
-      <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <p className="text-11 font-bold uppercase tracking-wide text-text-gray">{t('orders.cohortsTitle')}</p>
-          <p className="mt-0.5 text-12 text-text-gray">{t('orders.cohortsSubtitle', { days: maturingDays })}</p>
-        </div>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <button
+          type="button"
+          className="flex items-start gap-2 text-left"
+          onClick={() => setOpen((o) => !o)}
+          aria-expanded={open}
+        >
+          <ChevronDownIcon className={cn('mt-0.5 size-4 text-text-gray transition-transform', !open && '-rotate-90')} />
+          <span>
+            <span className="block text-11 font-bold uppercase tracking-wide text-text-gray">{t('orders.cohortsTitle')}</span>
+            <span className="mt-0.5 block text-12 text-text-gray">{t('orders.cohortsSubtitle', { days: maturingDays })}</span>
+          </span>
+        </button>
         <div className="flex items-center gap-2">
           {hasGroup && (
             <div className="rounded-20 bg-light-purple-3 px-4 py-2" title={t('orders.cohortsTrendHint')}>
@@ -79,22 +94,23 @@ export function OrderCohortTable({ cohorts, hasGroup, loading, maturingDays }: P
               </p>
             </div>
           )}
-          <ExportCsvButton rows={csvRows} filename="order-cohorts-weekly.csv" />
+          {open && <ExportCsvButton rows={csvRows} filename="order-cohorts-weekly.csv" />}
         </div>
       </div>
 
-      {loading ? (
-        <p className="py-6 text-center text-13 text-text-gray">{t('common.loading')}</p>
+      {!open ? null : loading ? (
+        <p className="mt-3 py-6 text-center text-13 text-text-gray">{t('common.loading')}</p>
       ) : cohorts.length === 0 ? (
-        <p className="py-6 text-center text-13 text-text-gray">{t('orders.empty')}</p>
+        <p className="mt-3 py-6 text-center text-13 text-text-gray">{t('orders.empty')}</p>
       ) : (
-        <div className="max-h-[28rem] overflow-auto">
+        <div className="mt-3 max-h-[28rem] overflow-auto">
           <table className="w-full text-13">
             <thead className="sticky top-0 bg-white">
               <tr className="text-left text-11 uppercase tracking-wide text-text-gray">
                 <th className="py-2 pr-3 font-bold">{t('orders.cohortsWeek')}</th>
                 <th className="px-2 py-2 text-right font-bold">{t('orders.statTotal')}</th>
                 <th className="px-2 py-2 text-right font-bold">{t('orders.statActivated')}</th>
+                {showConnected && <th className="px-2 py-2 text-right font-bold">{t('orders.statAssetConnected')}</th>}
                 <th className="px-2 py-2 font-bold">{t('orders.cohortsActivationRate')}</th>
               </tr>
             </thead>
@@ -121,6 +137,14 @@ export function OrderCohortTable({ cohorts, hasGroup, loading, maturingDays }: P
                     </td>
                     <td className="px-2 py-2 text-right font-mono tabular-nums">{c.orders}</td>
                     <td className="px-2 py-2 text-right font-mono tabular-nums">{hasGroup ? c.activated : '—'}</td>
+                    {showConnected && (
+                      <td className="whitespace-nowrap px-2 py-2 text-right font-mono tabular-nums">
+                        {c.connected}
+                        {c.activated > 0 && (
+                          <span className="ml-1 text-11 text-text-gray">{pct(c.connected, c.activated)}%</span>
+                        )}
+                      </td>
+                    )}
                     <td className="px-2 py-2">
                       {hasGroup && rate != null ? (
                         <div className={cn('flex items-center gap-2', c.maturing && 'opacity-50')}>

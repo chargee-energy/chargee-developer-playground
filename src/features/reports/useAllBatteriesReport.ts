@@ -39,7 +39,7 @@ export interface BatteryReportRow {
   createdAt: string | null
 }
 
-function buildRows(address: GroupAddressDto, batteries: BatteryDto[]): BatteryReportRow[] {
+export function buildRows(address: GroupAddressDto, batteries: BatteryDto[]): BatteryReportRow[] {
   return batteries.map((b) => {
     const cs: any = b.lastChargeState ?? {}
     const lastSeen = asString(cs.time)

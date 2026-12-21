@@ -29,7 +29,7 @@ function toStr(v: unknown): string | null {
   return typeof v === 'string' ? v : null
 }
 
-function buildRows(address: GroupAddressDto, vehicles: VehicleDto[]): VehicleReportRow[] {
+export function buildRows(address: GroupAddressDto, vehicles: VehicleDto[]): VehicleReportRow[] {
   return vehicles.map((v) => {
     const info: any = v.info ?? {}
     const charge: any = v.lastChargeState ?? {}
