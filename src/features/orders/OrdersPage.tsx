@@ -36,7 +36,7 @@ import { StatusChip } from './StatusChip'
 import { OrderDetailDrawer } from './OrderDetailDrawer'
 import { OrdersFunnel } from './OrdersFunnel'
 import { OrderCohortTable } from './OrderCohortTable'
-import { buildWeeklyCohorts } from './orderCohorts'
+import { buildActivationCurves, buildWeeklyCohorts } from './orderCohorts'
 import { AssetConnectionControls } from './AssetConnectionControls'
 import { useAssetCheck } from './useAssetCheck'
 import { ASSET_SOURCES, connectedAddressUuids, type AssetScope, type AssetSource } from './assetConnections'
@@ -100,6 +100,16 @@ export function OrdersPage() {
     return m
   }, [addresses])
   const activated = useMemo(() => new Set(addressBySerial.keys()), [addressBySerial])
+  // When each serial was activated: the Sparky's link to its address (the
+  // address's creation for a Flint, which has no link time of its own).
+  const activatedAt = useMemo(() => {
+    const m = new Map<string, number>()
+    for (const [serial, a] of addressBySerial) {
+      const t = new Date(a.sparky?.connectedAt ?? a.createdAt).getTime()
+      if (!Number.isNaN(t)) m.set(serial, t)
+    }
+    return m
+  }, [addressBySerial])
 
   // --- Connected assets (on demand) ---
   // Only addresses whose Sparky shipped in one of these orders are checked —
@@ -161,8 +171,17 @@ export function OrdersPage() {
   // Weekly created-date cohorts over the same (date-filtered) order set.
   const cohorts = useMemo(
     () =>
-      buildWeeklyCohorts(orders, activated, { maturingDays: COHORT_MATURING_DAYS, connected: connectedSerials }),
-    [orders, activated, connectedSerials],
+      buildWeeklyCohorts(orders, activated, {
+        maturingDays: COHORT_MATURING_DAYS,
+        windowDays: COHORT_MATURING_DAYS,
+        connected: connectedSerials,
+        activatedAt,
+      }),
+    [orders, activated, connectedSerials, activatedAt],
+  )
+  const activationCurves = useMemo(
+    () => buildActivationCurves(orders, activated, activatedAt),
+    [orders, activated, activatedAt],
   )
 
   const jumpToAddress = (serial: string) => {
@@ -337,6 +356,7 @@ export function OrdersPage() {
         hasGroup={!!groupUuid}
         loading={ordersQuery.isLoading}
         maturingDays={COHORT_MATURING_DAYS}
+        curves={activationCurves}
         showConnected={!!groupUuid && connectedSerials != null}
       />
 
