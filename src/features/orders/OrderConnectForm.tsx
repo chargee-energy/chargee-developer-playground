@@ -6,8 +6,8 @@ import { useTranslation } from 'react-i18next'
 import { XMarkIcon } from '@heroicons/react/24/outline'
 import { Spinner } from '@/components/common/Spinner'
 import { cn } from '@/utils/cn'
-import { orderAccountName, useOrderAuthStore, type OrderAccount } from '@/store/orderAuth'
-import { AccountAvatar } from './OrderAccountMenu'
+import { useOrderAuthStore, type OrderAccount } from '@/store/orderAuth'
+import { AccountAvatar, AccountSummary } from './OrderAccountMenu'
 import { useExpiryLabel } from './useExpiryLabel'
 
 const schema = z.object({ email: z.string().email(), password: z.string().min(1) })
@@ -62,14 +62,7 @@ export function OrderConnectForm({ expired, multi, onCancel, onConnected }: Prop
             <h2 className="text-lg font-bold text-dark-blue">{t('orders.reconnectTitle')}</h2>
             <div className="mt-3 flex items-center gap-3 rounded-xl bg-yellow/15 px-3 py-2">
               <AccountAvatar user={expired.user} />
-              <div className="min-w-0 text-13">
-                <div className="truncate font-bold text-dark-blue">{orderAccountName(expired.user)}</div>
-                <div className="truncate text-dark-blue">
-                  {expired.user.montaApiUsername
-                    ? t('orders.montaShop', { shop: expired.user.montaApiUsername })
-                    : expired.user.email}
-                </div>
-              </div>
+              <AccountSummary account={expired} />
             </div>
             <p className="mt-3 text-13 leading-160 text-text-gray">{t('orders.sessionExpiredBody')}</p>
           </>
@@ -154,13 +147,10 @@ function SavedAccountRow({ account, onSwitch, onRemove }: { account: OrderAccoun
   const expiry = useExpiryLabel(account)
   return (
     <div className="flex items-center rounded-xl hover:bg-beige">
-      <button onClick={onSwitch} className="flex min-w-0 flex-1 items-center gap-3 px-2 py-2 text-left text-13">
-        <AccountAvatar user={account.user} className="size-7" />
-        <span className="min-w-0">
-          <span className="block truncate font-bold text-dark-blue">{orderAccountName(account.user)}</span>
-          <span className="block truncate text-xs text-text-gray">
-            {account.user.montaApiUsername ?? account.user.email}
-          </span>
+      <button onClick={onSwitch} className="flex min-w-0 flex-1 items-start gap-3 px-2 py-2 text-left">
+        <AccountAvatar user={account.user} className="mt-0.5 size-7" />
+        <span className="min-w-0 flex-1">
+          <AccountSummary account={account} />
           {expiry.label && (
             <span className={cn('block text-xs', expiry.warn ? 'text-orange' : 'text-text-gray')}>{expiry.label}</span>
           )}

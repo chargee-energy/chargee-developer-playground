@@ -875,6 +875,7 @@
     "sessionExpiredBody": "Order API sessions last a limited time and can't be renewed. Enter the password for this account to continue.",
     "reconnect": "Reconnect",
     "connectedAsLabel": "Connected as",
+    "shopVia": "via {{owner}}",
     "montaShop": "Monta shop: {{shop}}",
     "expiresIn": "Session expires in {{left}}",
     "durationHm": "{{h}} h {{m}} min",

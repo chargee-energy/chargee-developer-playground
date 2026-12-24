@@ -9,7 +9,13 @@ import {
 } from '@heroicons/react/24/outline'
 import { cn } from '@/utils/cn'
 import type { OrderUser } from '@/api/orderClient'
-import { orderAccountName, useOrderAuthStore, type OrderAccount } from '@/store/orderAuth'
+import {
+  orderAccountLabel,
+  orderAccountName,
+  parseMontaShop,
+  useOrderAuthStore,
+  type OrderAccount,
+} from '@/store/orderAuth'
 import { useExpiryLabel } from './useExpiryLabel'
 
 // A fixed colour per account, so a switch is noticeable at a glance.
@@ -22,11 +28,14 @@ function accountColor(id: string) {
 }
 
 export function AccountAvatar({ user, className }: { user: OrderUser; className?: string }) {
-  const initials =
-    [user.firstName, user.lastName]
-      .filter(Boolean)
-      .map((s) => s![0])
-      .join('') || user.email[0]
+  // Brand accounts get the brand's first two letters, people their initials.
+  const initials = parseMontaShop(user.montaApiUsername)
+    ? orderAccountLabel(user).slice(0, 2)
+    : orderAccountName(user)
+        .split(' ')
+        .map((w) => w[0])
+        .join('')
+        .slice(0, 2)
   return (
     <span
       aria-hidden
@@ -37,6 +46,39 @@ export function AccountAvatar({ user, className }: { user: OrderUser; className?
       )}
     >
       {initials}
+    </span>
+  )
+}
+
+/** The account's brand (or name), tagged "API" and "via Chargee" where they apply. */
+export function AccountTitle({ user, className }: { user: OrderUser; className?: string }) {
+  const { t } = useTranslation()
+  const shop = parseMontaShop(user.montaApiUsername)
+  return (
+    <span className={cn('flex min-w-0 items-center gap-1.5', className)}>
+      <span className="truncate font-bold text-dark-blue">{orderAccountLabel(user)}</span>
+      {shop?.api && (
+        <span className="shrink-0 rounded bg-light-purple-3 px-1 text-[10px] font-bold leading-4 text-dark-purple">API</span>
+      )}
+      {shop?.via && (
+        <span className="shrink-0 text-xs text-text-gray">{t('orders.shopVia', { owner: shop.via })}</span>
+      )}
+    </span>
+  )
+}
+
+/** A saved account in a list: brand, then the person and the raw Monta username. */
+export function AccountSummary({ account, warn }: { account: OrderAccount; warn?: string }) {
+  const { user } = account
+  const shop = parseMontaShop(user.montaApiUsername)
+  return (
+    <span className="min-w-0 flex-1">
+      <AccountTitle user={user} className="text-13" />
+      {shop && <span className="block truncate text-xs text-dark-blue">{orderAccountName(user)}</span>}
+      <span className="block break-all font-mono text-[11px] leading-4 text-text-gray">
+        {user.montaApiUsername ?? user.email}
+      </span>
+      {warn && <span className="block text-xs text-orange">{warn}</span>}
     </span>
   )
 }
@@ -63,30 +105,29 @@ export function OrderAccountMenu({ active, multi, onAdd }: Props) {
       <MenuButton className="flex max-w-xs items-center gap-3 rounded-2xl border border-beige-2 bg-white py-2 pl-2 pr-3 text-left hover:border-dark-purple focus:outline-none focus-visible:ring-2 focus-visible:ring-dark-purple">
         <AccountAvatar user={active.user} />
         <span className="min-w-0">
-          <span className="block truncate text-sm font-bold text-dark-blue">{orderAccountName(active.user)}</span>
-          <span className="block truncate text-xs text-text-gray">
-            {active.user.montaApiUsername
-              ? t('orders.montaShop', { shop: active.user.montaApiUsername })
-              : active.user.email}
-          </span>
+          <AccountTitle user={active.user} className="text-sm" />
+          <span className="block truncate text-xs text-text-gray">{orderAccountName(active.user)}</span>
         </span>
         <ChevronDownIcon className="size-4 shrink-0 text-text-gray" />
       </MenuButton>
 
       <MenuItems
         anchor="bottom end"
-        className="z-50 mt-2 w-80 rounded-2xl border border-beige-2 bg-white p-2 shadow-lg focus:outline-none"
+        className="z-50 mt-2 w-96 rounded-2xl border border-beige-2 bg-white p-2 shadow-lg focus:outline-none"
       >
         <div className="px-3 py-2">
           <div className="text-xs font-bold uppercase tracking-wider text-text-gray">{t('orders.connectedAsLabel')}</div>
           <div className="mt-2 flex items-start gap-3">
             <AccountAvatar user={active.user} />
-            <dl className="min-w-0 text-13">
+            <dl className="min-w-0 flex-1 text-13">
               <dt className="sr-only">{t('auth.email')}</dt>
-              <dd className="truncate font-bold text-dark-blue">{orderAccountName(active.user)}</dd>
+              <dd>
+                <AccountTitle user={active.user} />
+              </dd>
+              <dd className="truncate text-dark-blue">{orderAccountName(active.user)}</dd>
               <dd className="truncate text-text-gray">{active.user.email}</dd>
               {active.user.montaApiUsername && (
-                <dd className="truncate text-text-gray">
+                <dd className="break-all text-text-gray">
                   {t('orders.montaShop', { shop: active.user.montaApiUsername })}
                 </dd>
               )}
@@ -105,10 +146,10 @@ export function OrderAccountMenu({ active, multi, onAdd }: Props) {
             <div className="px-3 pb-1 pt-2 text-xs font-bold uppercase tracking-wider text-text-gray">
               {t('orders.switchAccount')}
             </div>
-            <div className="flex items-center gap-3 rounded-xl px-3 py-2 text-13">
-              <AccountAvatar user={active.user} className="size-6 text-[10px]" />
-              <span className="min-w-0 flex-1 truncate font-bold text-dark-blue">{orderAccountName(active.user)}</span>
-              <CheckIcon className="size-4 text-dark-purple" />
+            <div className="flex items-start gap-3 rounded-xl px-3 py-2">
+              <AccountAvatar user={active.user} className="mt-0.5 size-6 text-[10px]" />
+              <AccountSummary account={active} />
+              <CheckIcon className="mt-0.5 size-4 shrink-0 text-dark-purple" />
             </div>
             {others.map((a) => (
               <OtherAccountItem key={a.user.id} account={a} onSwitch={() => switchTo(a.user.id)} onRemove={() => remove(a.user.id)} />
@@ -154,15 +195,9 @@ function OtherAccountItem({
   return (
     <div className="group flex items-center rounded-xl data-[focus]:bg-beige has-[:focus-visible]:bg-beige hover:bg-beige">
       <MenuItem>
-        <button onClick={onSwitch} className="flex min-w-0 flex-1 items-center gap-3 px-3 py-2 text-left text-13">
-          <AccountAvatar user={account.user} className="size-6 text-[10px]" />
-          <span className="min-w-0">
-            <span className="block truncate text-dark-blue">{orderAccountName(account.user)}</span>
-            <span className={cn('block truncate text-xs', expiry.warn ? 'text-orange' : 'text-text-gray')}>
-              {account.user.montaApiUsername ?? account.user.email}
-              {expiry.warn && ` · ${expiry.label}`}
-            </span>
-          </span>
+        <button onClick={onSwitch} className="flex min-w-0 flex-1 items-start gap-3 px-3 py-2 text-left">
+          <AccountAvatar user={account.user} className="mt-0.5 size-6 text-[10px]" />
+          <AccountSummary account={account} warn={expiry.warn ? expiry.label : undefined} />
         </button>
       </MenuItem>
       <button

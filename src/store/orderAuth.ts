@@ -112,9 +112,40 @@ export const useOrderAuthStore = create<OrderAuthState>((set, get) => ({
 export const useActiveOrderAccount = () =>
   useOrderAuthStore((s) => s.accounts.find((a) => a.user.id === s.activeId) ?? null)
 
-/** "Jane Doe", falling back to the email. */
+/** "Jane Doe" (once when both parts match, e.g. "Essent"), falling back to the email. */
 export const orderAccountName = (user: OrderUser) =>
-  [user.firstName, user.lastName].filter(Boolean).join(' ') || user.email
+  [...new Set([user.firstName, user.lastName].filter(Boolean))].join(' ') || user.email
+
+export interface MontaShop {
+  /** The shop's brand, e.g. "Greenchoice". */
+  brand: string
+  /** The Monta account the shop runs under, when it is not the brand's own (e.g. "Chargee"). */
+  via: string | null
+  /** An API shop (username ends in "API"). */
+  api: boolean
+}
+
+const titleCase = (s: string) => s.charAt(0).toUpperCase() + s.slice(1).toLowerCase()
+
+/**
+ * Reads a Monta username of the form `[owner]dropship[BRAND][API]`, e.g.
+ * `greenchoicedropshipGREENCHOICE` or `chargeedropshipEASYENERGYAPI`.
+ * Returns null for a username that does not follow it.
+ */
+export function parseMontaShop(username?: string | null): MontaShop | null {
+  const m = username?.match(/^([a-z0-9]+)dropship([A-Z0-9]+?)(API)?$/)
+  if (!m) return null
+  const [, owner, brand, api] = m
+  return {
+    brand: titleCase(brand),
+    via: owner.toLowerCase() === brand.toLowerCase() ? null : titleCase(owner),
+    api: !!api,
+  }
+}
+
+/** The main label of an account: its shop's brand, else the person's name. */
+export const orderAccountLabel = (user: OrderUser) =>
+  parseMontaShop(user.montaApiUsername)?.brand ?? orderAccountName(user)
 
 // --- Side effects: token, storage and expiry follow the store -------------
 let expiryTimer: ReturnType<typeof setTimeout> | undefined

@@ -23,7 +23,7 @@ import {
   type Order,
 } from '@/api/orderClient'
 import { cn } from '@/utils/cn'
-import { orderAccountName, useActiveOrderAccount } from '@/store/orderAuth'
+import { orderAccountLabel, useActiveOrderAccount } from '@/store/orderAuth'
 
 const ORDER_API_ORIGIN = import.meta.env.VITE_ORDER_API_URL || 'https://order-api.chargee.io'
 
@@ -413,7 +413,7 @@ export function ResendOrderDialog({ order, isNew = false, takenIds, skus = [], o
                         {account && (
                           <p className="mt-3 rounded-lg bg-beige px-2 py-1 text-12">
                             {t('orders.placedVia', {
-                              account: orderAccountName(account.user),
+                              account: orderAccountLabel(account.user),
                               shop: account.user.montaApiUsername ?? account.user.email,
                             })}
                           </p>
