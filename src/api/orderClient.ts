@@ -6,29 +6,32 @@ import { mapWithConcurrency } from '@/utils/concurrency'
 // token (independent of the Ampere session).
 const ORDER_ORIGIN = import.meta.env.VITE_ORDER_API_URL || 'https://order-api.chargee.io'
 
-export const ORDER_TOKEN_KEY = 'pg_order_access_token'
+// The token of the active Order API account. The account store (which keeps
+// the saved accounts and which one is active) sets it; this module only sends it.
+let activeToken: string | null = null
 
-export const getOrderToken = () =>
-  sessionStorage.getItem(ORDER_TOKEN_KEY) ?? localStorage.getItem(ORDER_TOKEN_KEY)
+export const getOrderToken = () => activeToken
 
-export function storeOrderToken(token: string, remember = true) {
-  const store = remember ? localStorage : sessionStorage
-  const other = remember ? sessionStorage : localStorage
-  store.setItem(ORDER_TOKEN_KEY, token)
-  other.removeItem(ORDER_TOKEN_KEY)
+export function setOrderToken(token: string | null) {
+  activeToken = token
 }
 
-export function clearOrderToken() {
-  localStorage.removeItem(ORDER_TOKEN_KEY)
-  sessionStorage.removeItem(ORDER_TOKEN_KEY)
+/** When a JWT expires (its `exp` claim, in ms), or null if it cannot be read. */
+export function orderTokenExpiry(token: string): number | null {
+  try {
+    const payload = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')))
+    return typeof payload.exp === 'number' ? payload.exp * 1000 : null
+  } catch {
+    return null
+  }
 }
 
 // The Order API hands out no refresh token, so an expired one can only be
-// replaced by connecting again. Listeners turn that into a reconnect prompt
-// rather than every order call failing with an opaque error.
-const expiryListeners = new Set<() => void>()
+// replaced by connecting again. Listeners get the token that was rejected, so
+// they expire the account it belongs to even if another one is active by now.
+const expiryListeners = new Set<(token: string) => void>()
 
-export function onOrderSessionExpired(fn: () => void) {
+export function onOrderSessionExpired(fn: (token: string) => void) {
   expiryListeners.add(fn)
   return () => expiryListeners.delete(fn)
 }
@@ -71,9 +74,9 @@ ORDER_AXIOS.interceptors.response.use(
       response: error.response?.data,
       error: error.message,
     })
-    if (error.response?.status === 401 && !error.config?.url?.includes('/auth/login')) {
-      clearOrderToken()
-      for (const fn of expiryListeners) fn()
+    const sent = String(error.config?.headers?.Authorization ?? '').replace(/^Bearer /, '')
+    if (error.response?.status === 401 && sent && !error.config?.url?.includes('/auth/login')) {
+      for (const fn of expiryListeners) fn(sent)
     }
     return Promise.reject(error)
   },

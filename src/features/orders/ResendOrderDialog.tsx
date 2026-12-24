@@ -23,6 +23,7 @@ import {
   type Order,
 } from '@/api/orderClient'
 import { cn } from '@/utils/cn'
+import { orderAccountLabel, useActiveOrderAccount } from '@/store/orderAuth'
 
 const ORDER_API_ORIGIN = import.meta.env.VITE_ORDER_API_URL || 'https://order-api.chargee.io'
 
@@ -81,6 +82,7 @@ export function ResendOrderDialog({ order, isNew = false, takenIds, skus = [], o
   const open = !!order || isNew
   const { t } = useTranslation()
   const queryClient = useQueryClient()
+  const account = useActiveOrderAccount()
   const [draft, setDraft] = useState<CreateOrderPayload | null>(null)
   const [invoiceSame, setInvoiceSame] = useState(true)
   const [step, setStep] = useState<Step>('edit')
@@ -408,6 +410,14 @@ export function ResendOrderDialog({ order, isNew = false, takenIds, skus = [], o
                             </li>
                           ))}
                         </ul>
+                        {account && (
+                          <p className="mt-3 rounded-lg bg-beige px-2 py-1 text-12">
+                            {t('orders.placedVia', {
+                              account: orderAccountLabel(account.user),
+                              shop: account.user.montaApiUsername ?? account.user.email,
+                            })}
+                          </p>
+                        )}
                         <p className="mt-2 text-text-gray">
                           {t('orders.resendNewId')}: <code className="font-mono">{payload.webshopOrderId}</code>
                         </p>

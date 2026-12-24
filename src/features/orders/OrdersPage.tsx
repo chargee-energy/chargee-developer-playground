@@ -1,12 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useForm } from 'react-hook-form'
-import { zodResolver } from '@hookform/resolvers/zod'
-import { z } from 'zod'
 import { useTranslation } from 'react-i18next'
 import { useQuery } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
 import {
-  ArrowRightOnRectangleIcon,
   CheckCircleIcon,
   MagnifyingGlassIcon,
   MapPinIcon,
@@ -15,9 +11,8 @@ import {
 import { PageHeader } from '@/components/PageHeader'
 import { DataState } from '@/components/common/DataState'
 import { Pagination } from '@/components/common/Pagination'
-import { Spinner } from '@/components/common/Spinner'
 import { ExportCsvButton } from '@/components/common/ExportCsvButton'
-import { useOrderAuthStore } from '@/store/orderAuth'
+import { useActiveOrderAccount } from '@/store/orderAuth'
 import { useContextStore } from '@/store/context'
 import { useCanLookupAddresses } from '@/store/auth'
 import { useGroupAddresses } from '@/hooks/useGroupAddresses'
@@ -45,6 +40,8 @@ import { AssetConnectionControls } from './AssetConnectionControls'
 import { useAssetCheck } from './useAssetCheck'
 import { ASSET_SOURCES, connectedAddressUuids, type AssetScope, type AssetSource } from './assetConnections'
 import { OrderDateRangeFilter } from './OrderDateRangeFilter'
+import { OrderAccountMenu } from './OrderAccountMenu'
+import { OrderConnectForm } from './OrderConnectForm'
 import { filterByCreatedAt, type OrderDateRange } from './orderDateRange'
 import { ActivationSourceBar, type ActivationMode } from './ActivationSourceBar'
 import { useSparkyLookup } from './useSparkyLookup'
@@ -69,12 +66,15 @@ const orderIsStale = (order: Order, activated: Set<string>, threshold: number) =
   !orderIsActivated(order, activated) &&
   new Date(order.createdAt).getTime() < threshold
 
-const schema = z.object({ email: z.string().email(), password: z.string().min(1) })
-type FormValues = z.infer<typeof schema>
 
 export function OrdersPage() {
   const { t } = useTranslation()
-  const { connected, user, expired, login, disconnect } = useOrderAuthStore()
+  const account = useActiveOrderAccount()
+  const connected = !!account?.token
+  // Admin/Support (who support several partners) may keep and switch between
+  // Order API accounts; a partner has just their own.
+  const canLookup = useCanLookupAddresses()
+  const [adding, setAdding] = useState(false)
   const { groupUuid } = useContextStore()
   const setAddress = useContextStore((s) => s.setAddress)
   const navigate = useNavigate()
@@ -87,7 +87,8 @@ export function OrdersPage() {
   const [dateRange, setDateRange] = useState<OrderDateRange>({ preset: 'all', from: '', to: '' })
 
   const ordersQuery = useQuery({
-    queryKey: ['all-orders'],
+    // Per account, so switching never shows another account's orders.
+    queryKey: ['all-orders', account?.user.id],
     queryFn: ({ signal }) => getAllOrders(signal),
     enabled: connected,
   })
@@ -103,7 +104,6 @@ export function OrdersPage() {
   // Group: a shipped serial is activated when it shows up in the selected
   // group's addresses. Sparky lookup (Admin/Support only): for Sparkies outside
   // any group, each box code is looked up in Ampere on demand.
-  const canLookup = useCanLookupAddresses()
   const [modePref, setModePref] = useState<ActivationMode | null>(null)
   const mode: ActivationMode = canLookup ? (modePref ?? (groupUuid ? 'group' : 'lookup')) : 'group'
   // Lookups cost one request per Sparky, so entering lookup mode narrows an
@@ -293,73 +293,23 @@ export function OrdersPage() {
   const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE))
   const pageOrders = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)
 
-  // --- Connect form ---
-  const [serverError, setServerError] = useState('')
-  const [remember, setRemember] = useState(true)
-  const {
-    register,
-    handleSubmit,
-    formState: { errors, isSubmitting },
-  } = useForm<FormValues>({ resolver: zodResolver(schema) })
+  // Close order dialogs on a switch: a resend must go out from the account it was opened under.
+  useEffect(() => {
+    setSelected(null)
+    setResendOrder(null)
+    setNewOrderOpen(false)
+  }, [account?.user.id])
 
-  const onConnect = async (values: FormValues) => {
-    setServerError('')
-    try {
-      await login(values.email, values.password, remember)
-    } catch (err: any) {
-      setServerError(err?.response?.data?.message || t('orders.connectError'))
-    }
-  }
-
-  if (!connected) {
+  if (!connected || adding) {
     return (
       <div className="space-y-8">
         <PageHeader eyebrow={t('orders.eyebrow')} title={t('orders.title')} subtitle={t('orders.subtitle')} hideInspector />
-        <div className="card max-w-md p-6">
-          <h2 className="text-lg font-bold text-dark-blue">{t('orders.connectTitle')}</h2>
-          {expired && (
-            <p className="mt-3 rounded-xl bg-yellow/15 px-3 py-2 text-13 text-dark-blue">
-              {t('orders.sessionExpired')}
-            </p>
-          )}
-          <p className="mt-2 text-13 leading-160 text-text-gray">{t('orders.connectBody')}</p>
-          <form onSubmit={handleSubmit(onConnect)} className="mt-5 space-y-4">
-            <div>
-              <label className="label" htmlFor="order-email">
-                {t('auth.email')}
-              </label>
-              <input id="order-email" type="email" autoComplete="email" className="input" {...register('email')} />
-              {errors.email && <p className="mt-1 text-13 text-red">{errors.email.message}</p>}
-            </div>
-            <div>
-              <label className="label" htmlFor="order-password">
-                {t('auth.password')}
-              </label>
-              <input
-                id="order-password"
-                type="password"
-                autoComplete="current-password"
-                className="input"
-                {...register('password')}
-              />
-              {errors.password && <p className="mt-1 text-13 text-red">{errors.password.message}</p>}
-            </div>
-            <label className="flex cursor-pointer items-center gap-2 text-13 text-text-gray">
-              <input
-                type="checkbox"
-                checked={remember}
-                onChange={(e) => setRemember(e.target.checked)}
-                className="size-4 rounded border-beige-2 text-dark-purple focus:ring-dark-purple"
-              />
-              {t('auth.rememberMe')}
-            </label>
-            {serverError && <p className="rounded-xl bg-red/10 px-3 py-2 text-13 text-red">{serverError}</p>}
-            <button type="submit" className="btn-primary w-full" disabled={isSubmitting}>
-              {isSubmitting && <Spinner className="size-4 border-beige border-t-white" />}
-              {isSubmitting ? t('orders.connecting') : t('orders.connect')}
-            </button>
-          </form>
-        </div>
+        <OrderConnectForm
+          expired={adding ? null : account}
+          multi={canLookup}
+          onCancel={adding && connected ? () => setAdding(false) : undefined}
+          onConnected={() => setAdding(false)}
+        />
       </div>
     )
   }
@@ -369,7 +319,7 @@ export function OrdersPage() {
       <PageHeader
         eyebrow={t('orders.eyebrow')}
         title={t('orders.title')}
-        subtitle={user?.email ? t('orders.connectedAs', { email: user.email }) : t('orders.subtitle')}
+        subtitle={t('orders.subtitle')}
         primaryCall={{ method: 'GET', url: '/api/v1/orders' }}
         action={
           <div className="flex flex-wrap items-center gap-2">
@@ -377,10 +327,7 @@ export function OrdersPage() {
               <PlusIcon className="size-4" />
               {t('orders.newOrder')}
             </button>
-            <button className="btn-secondary" onClick={disconnect}>
-              <ArrowRightOnRectangleIcon className="size-4" />
-              {t('orders.disconnect')}
-            </button>
+            <OrderAccountMenu active={account!} multi={canLookup} onAdd={() => setAdding(true)} />
           </div>
         }
       />
