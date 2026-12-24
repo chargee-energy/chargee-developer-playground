@@ -121,11 +121,16 @@ const titleCase = (s: string) => s.charAt(0).toUpperCase() + s.slice(1).toLowerC
 /**
  * The shop's brand from a Monta username of the form `[owner]dropship[BRAND][API]`,
  * e.g. `greenchoicedropshipGREENCHOICE` → "Greenchoice" or
- * `chargeedropshipEASYENERGYAPI` → "Easyenergy". Null off that pattern.
+ * `chargeedropshipEASYENERGYAPI` → "Easyenergy". Case is not relied on: the
+ * part after "dropship" (minus a trailing "API") is the brand, else the part
+ * before it. Null when the username has no "dropship" in it.
  */
 export function montaShopBrand(username?: string | null): string | null {
-  const m = username?.match(/^[a-z0-9]+dropship([A-Z0-9]+?)(?:API)?$/)
-  return m ? titleCase(m[1]) : null
+  const m = username?.trim().match(/^(.*?)dropship(.*)$/i)
+  if (!m) return null
+  const clean = (s: string) => s.replace(/api$/i, '').replace(/[^a-z0-9]/gi, '')
+  const brand = clean(m[2]) || clean(m[1])
+  return brand ? titleCase(brand) : null
 }
 
 /** The main label of an account: its shop's brand, else the person's name. */
