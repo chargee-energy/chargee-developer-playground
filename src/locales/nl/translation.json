@@ -875,7 +875,6 @@
     "sessionExpiredBody": "Order API-sessies zijn beperkt geldig en kunnen niet verlengd worden. Vul het wachtwoord van dit account in om verder te gaan.",
     "reconnect": "Opnieuw koppelen",
     "connectedAsLabel": "Gekoppeld als",
-    "shopVia": "via {{owner}}",
     "montaShop": "Monta-shop: {{shop}}",
     "expiresIn": "Sessie verloopt over {{left}}",
     "durationHm": "{{h}} u {{m}} min",

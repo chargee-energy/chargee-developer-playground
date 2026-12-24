@@ -12,7 +12,7 @@ import type { OrderUser } from '@/api/orderClient'
 import {
   orderAccountLabel,
   orderAccountName,
-  parseMontaShop,
+  montaShopBrand,
   useOrderAuthStore,
   type OrderAccount,
 } from '@/store/orderAuth'
@@ -29,7 +29,7 @@ function accountColor(id: string) {
 
 export function AccountAvatar({ user, className }: { user: OrderUser; className?: string }) {
   // Brand accounts get the brand's first two letters, people their initials.
-  const initials = parseMontaShop(user.montaApiUsername)
+  const initials = montaShopBrand(user.montaApiUsername)
     ? orderAccountLabel(user).slice(0, 2)
     : orderAccountName(user)
         .split(' ')
@@ -50,27 +50,15 @@ export function AccountAvatar({ user, className }: { user: OrderUser; className?
   )
 }
 
-/** The account's brand (or name), tagged "API" and "via Chargee" where they apply. */
+/** The account's brand, or the person's name off the Monta pattern. */
 export function AccountTitle({ user, className }: { user: OrderUser; className?: string }) {
-  const { t } = useTranslation()
-  const shop = parseMontaShop(user.montaApiUsername)
-  return (
-    <span className={cn('flex min-w-0 items-center gap-1.5', className)}>
-      <span className="truncate font-bold text-dark-blue">{orderAccountLabel(user)}</span>
-      {shop?.api && (
-        <span className="shrink-0 rounded bg-light-purple-3 px-1 text-[10px] font-bold leading-4 text-dark-purple">API</span>
-      )}
-      {shop?.via && (
-        <span className="shrink-0 text-xs text-text-gray">{t('orders.shopVia', { owner: shop.via })}</span>
-      )}
-    </span>
-  )
+  return <span className={cn('block truncate font-bold text-dark-blue', className)}>{orderAccountLabel(user)}</span>
 }
 
 /** A saved account in a list: brand, then the person and the raw Monta username. */
 export function AccountSummary({ account, warn }: { account: OrderAccount; warn?: string }) {
   const { user } = account
-  const shop = parseMontaShop(user.montaApiUsername)
+  const shop = montaShopBrand(user.montaApiUsername)
   return (
     <span className="min-w-0 flex-1">
       <AccountTitle user={user} className="text-13" />
